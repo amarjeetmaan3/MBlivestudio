@@ -2,14 +2,12 @@ package com.mblivestudio
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import android.widget.Toast
 
@@ -73,19 +71,13 @@ internal fun MainActivity.tryStartCameraPreview() {
     val isBluetooth = detectedMicRoute == MicRoute.BLUETOOTH
 
     val sampleRate = if (isBluetooth) 16000 else 48000   // 48 kHz = the native rate of almost every phone/tablet (no resampling)
-    val micFx = getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE).getBoolean("mic_fx", true)
     val audioBitrate = if (isBluetooth) 64 * 1024 else 128 * 1024
 
     AudioEngine.preparedRate = 0
-    // 1) best: clean rate + noise suppressor + echo canceller
-    try { aReady = rtmpCamera.prepareAudio(audioBitrate, sampleRate, false, micFx, micFx) } catch (_: Exception) {}
+    // Prefer native-rate audio without platform noise/echo effects; the custom engine handles cleanup.
+    try { aReady = rtmpCamera.prepareAudio(audioBitrate, sampleRate, false, false, false) } catch (_: Exception) {}
     if (aReady) AudioEngine.preparedRate = sampleRate
-    // 2) same rate without the hardware effects (some devices refuse them)
-    if (!aReady) {
-        try { aReady = rtmpCamera.prepareAudio(audioBitrate, sampleRate, false, false, false) } catch (_: Exception) {}
-        if (aReady) AudioEngine.preparedRate = sampleRate
-    }
-    // 3) old safe settings
+    // Fallback for devices that reject the native sample rate.
     if (!aReady) {
         try { aReady = rtmpCamera.prepareAudio(64 * 1024, 16000, false, false, false) } catch (_: Exception) {}
         if (aReady) AudioEngine.preparedRate = 16000
@@ -95,7 +87,6 @@ internal fun MainActivity.tryStartCameraPreview() {
     }
 
     if (isSuccess && aReady) {
-        applyCurrentMicrophoneDevice()
         cameraLayoutFilter.setRect(0f, 0f, 1f, 1f)
         cameraLayoutFilter.setBackgroundColor(0.07f, 0.07f, 0.07f)
         rtmpCamera.getGlInterface().setFilter(cameraLayoutFilter)

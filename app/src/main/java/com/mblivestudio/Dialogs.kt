@@ -69,38 +69,7 @@ internal fun MainActivity.showGoLiveDialog() {
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
     }
 
-    // ---- performance switches (saved; they take effect after the app is restarted) ----
-    val settingsPrefs = activity.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
-    val perfHeading = TextView(activity).apply {
-        text = "Performance settings (apply to ALL streams; restart the app after changing)"
-        setTypeface(typeface, Typeface.BOLD)
-    }
-    val cbMicFx = CheckBox(activity).apply {
-        text = "Mic noise + echo filter (restart app to apply)"
-        isChecked = settingsPrefs.getBoolean("mic_fx", true)
-        setOnCheckedChangeListener { _, on -> settingsPrefs.edit().putBoolean("mic_fx", on).apply() }
-    }
-    val cbHwOverlay = CheckBox(activity).apply {
-        text = "Hardware overlay - recommended (restart app to apply)"
-        isChecked = settingsPrefs.getBoolean("hw_overlay", true)
-        setOnCheckedChangeListener { _, on -> settingsPrefs.edit().putBoolean("hw_overlay", on).apply() }
-    }
-    val cbAudioEngine = CheckBox(activity).apply {
-        text = "Audio engine - beta (restart app to apply)"
-        isChecked = settingsPrefs.getBoolean("audio_engine", false)
-        setOnCheckedChangeListener { _, on -> settingsPrefs.edit().putBoolean("audio_engine", on).apply() }
-    }
-    val btnMicLab = Button(activity).apply {
-        text = "Mic Lab - test the microphone (not while streaming)"
-        setOnClickListener { MicLab.show(activity) }
-    }
-    val cbFlip = CheckBox(activity).apply {
-        text = "Flip hardware overlay (only if it looks upside-down)"
-        isChecked = settingsPrefs.getBoolean("hw_overlay_flip", false)
-        setOnCheckedChangeListener { _, on -> settingsPrefs.edit().putBoolean("hw_overlay_flip", on).apply() }
-    }
-
-    listOf(etTitle, etDesc, spinner, sectionTitle, TextView(activity).apply { text = "Resolution:" }, resSpinner, TextView(activity).apply { text = "Frame Rate:" }, fpsSpinner, TextView(activity).apply { text = "Bitrate:" }, bitSpinner, btnTime, thumbWrapper, btnThumbnail, perfHeading, cbMicFx, cbHwOverlay, cbFlip, cbAudioEngine, btnMicLab, btnConfirmLive).forEach { 
+    listOf(etTitle, etDesc, spinner, sectionTitle, TextView(activity).apply { text = "Resolution:" }, resSpinner, TextView(activity).apply { text = "Frame Rate:" }, fpsSpinner, TextView(activity).apply { text = "Bitrate:" }, bitSpinner, btnTime, thumbWrapper, btnThumbnail, btnConfirmLive).forEach { 
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = (8 * resources.displayMetrics.density).toInt()
         it.layoutParams = lp
@@ -304,7 +273,7 @@ internal fun MainActivity.showAddWebDialog() {
                 webViewClient = object : WebViewClient() { override fun onPageFinished(view: WebView?, url: String?) { super.onPageFinished(view, url); view?.animate()?.alpha(1f)?.setDuration(500)?.setUpdateListener { updateSnapshot(0) }?.start() } }
                 loadUrl(finalUrl)
             }
-            overlayContainer.addView(webView); makeDraggableAndScalable(webView); selectedOverlay = webView; updateOverlayMenuButtonPosition(); webSyncHandler.post(webSyncRunnable)
+            overlayContainer.addView(webView); makeDraggableAndScalable(webView); selectedOverlay = webView; updateOverlayMenuButtonPosition()
         }
     }.setNegativeButton("Cancel", null).show()
 }

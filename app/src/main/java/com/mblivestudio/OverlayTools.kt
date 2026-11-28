@@ -3,7 +3,6 @@ package com.mblivestudio
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -149,4 +148,17 @@ internal fun MainActivity.cropToCircle(bitmap: Bitmap): Bitmap {
     val size = minOf(bitmap.width, bitmap.height); val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(output); val paint = Paint(Paint.ANTI_ALIAS_FLAG); paint.shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint); return output
+}
+
+
+internal fun MainActivity.loadCircularChannelPhoto(url: String, target: ImageView) {
+    Thread {
+        try {
+            val bitmap = java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) } ?: return@Thread
+            val circular = cropToCircle(bitmap)
+            if (!bitmap.isRecycled) bitmap.recycle()
+            runOnUiThread { target.setImageBitmap(circular) }
+        } catch (_: Exception) {
+        }
+    }.start()
 }

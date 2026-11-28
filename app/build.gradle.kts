@@ -86,14 +86,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.activity:activity-ktx:1.9.1")
     
-    // StreamPack 3.2.0
-    implementation("io.github.thibaultbee.streampack:streampack-core:3.2.0")
-    implementation("io.github.thibaultbee.streampack:streampack-rtmp:3.2.0")
-
     implementation("net.openid:appauth:0.11.1")
 
-    implementation("com.google.android.gms:play-services-auth:20.7.0")
-    implementation("com.google.api-client:google-api-client-android:1.32.2")
     implementation("com.google.api-client:google-api-client-gson:1.32.2")
     implementation("com.google.apis:google-api-services-youtube:v3-rev222-1.25.0") {
         exclude(group = "org.apache.httpcomponents")

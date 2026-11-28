@@ -13,7 +13,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -68,6 +67,9 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
     internal lateinit var switchViewerSync: Switch
     internal lateinit var switchShowQuota: Switch
     internal lateinit var switchShowViewers: Switch
+    internal lateinit var switchStreamHud: Switch
+    internal lateinit var switchHardwareOverlay: Switch
+    internal lateinit var switchHardwareOverlayFlip: Switch
 
     internal lateinit var btnOverlayMenu: ImageButton
     internal lateinit var btnOverlayDone: Button
@@ -82,14 +84,11 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
     internal lateinit var audioManager: AudioManager
 
     internal var detectedMicRoute = MicRoute.PHONE
-    internal var bluetoothCommunicationDevice: AudioDeviceInfo? = null
     internal var audioDeviceCallback: AudioDeviceCallback? = null
     internal var scoStateReceiver: android.content.BroadcastReceiver? = null
     internal val scoConnectTimeoutHandler = Handler(Looper.getMainLooper())
 
     internal val PICK_IMAGE_REQUEST = 101
-    internal val SIGN_IN_REQUEST = 102
-    internal val REQUEST_AUTHORIZATION = 1001
     internal val PICK_THUMBNAIL_REQUEST = 103
 
 
@@ -97,10 +96,6 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
     internal val MAX_RETRIES = 120   // ~20 minutes of reconnect attempts
     internal var generatedRtmpUrl: String? = null
 
-    // Background Thread for Overlays to save Audio CPU Buffer
-    internal val overlayThread = android.os.HandlerThread("OverlayThread", 5).apply { start() }
-    internal val backgroundOverlayHandler = android.os.Handler(overlayThread.looper)
-    
     internal var pendingRefresh = false
     internal var refreshQueued = false
     internal var surfaceReady = false
@@ -152,14 +147,6 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         }
     }
 
-    internal val webSyncHandler = Handler(Looper.getMainLooper())
-    internal val webSyncRunnable = object : Runnable {
-        override fun run() {
-            this@MainActivity.updateSnapshot(100)
-            webSyncHandler.postDelayed(this, 1000)
-        }
-    }
-
     internal fun lockOrientation() {
         val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         requestedOrientation = if (isLandscape) {
@@ -173,63 +160,16 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
     }
 
-    override fun attachBaseContext(newBase: Context?) {
-        super.attachBaseContext(newBase)
-        System.setProperty("java.net.preferIPv4Stack", "true")
-        System.setProperty("java.net.preferIPv6Addresses", "false")
-    }
-
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        if (!rtmpCamera.isStreaming) {
-            val isLandscape = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            val maxDim = maxOf(streamWidth, streamHeight)
-            val minDim = minOf(streamWidth, streamHeight)
-            if (isLandscape) {
-                streamWidth = maxDim
-                streamHeight = minDim
-            } else {
-                streamWidth = minDim
-                streamHeight = maxDim
-            }
-            if (surfaceReady && rtmpCamera.isOnPreview) {
-                try { rtmpCamera.stopPreview() } catch (e: Exception) {}
-                Handler(Looper.getMainLooper()).postDelayed({ tryStartCameraPreview() }, 300)
-            }
-        }
-        updateSnapshot()
-        setupSmart16by9Layout()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_FULLSCREEN
-            )
-        }
-    }
-
-    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
-
-        val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    private fun updateStreamDimensions(orientation: Int) {
         val maxDim = maxOf(streamWidth, streamHeight)
         val minDim = minOf(streamWidth, streamHeight)
-        if (isLandscape) { streamWidth = maxDim; streamHeight = minDim } else { streamWidth = minDim; streamHeight = maxDim }
+        val isLandscape = orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        streamWidth = if (isLandscape) maxDim else minDim
+        streamHeight = if (isLandscape) minDim else maxDim
+    }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-        }
+    private fun applyImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.setDecorFitsSystemWindows(false)
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -241,20 +181,46 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+    }
+
+    override fun attachBaseContext(newBase: Context?) {
+        super.attachBaseContext(newBase)
+        System.setProperty("java.net.preferIPv4Stack", "true")
+        System.setProperty("java.net.preferIPv6Addresses", "false")
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!rtmpCamera.isStreaming) {
+            updateStreamDimensions(newConfig.orientation)
+            if (surfaceReady && rtmpCamera.isOnPreview) {
+                try { rtmpCamera.stopPreview() } catch (e: Exception) {}
+                Handler(Looper.getMainLooper()).postDelayed({ tryStartCameraPreview() }, 300)
+            }
+        }
+        updateSnapshot()
+        setupSmart16by9Layout()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
+
+        updateStreamDimensions(resources.configuration.orientation)
+
+        applyImmersiveFullscreen()
         
         setContentView(R.layout.activity_main)
 
         try { StreamingService.stop(this) } catch (e: Exception) {}
-
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            am.mode = AudioManager.MODE_NORMAL
-            am.stopBluetoothSco()
-            am.isBluetoothScoOn = false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                am.clearCommunicationDevice()
-            }
-        } catch (e: Exception) {}
 
         openGlView = findViewById(R.id.surfaceView)
         openGlView.holder.addCallback(this)
@@ -267,11 +233,12 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             Toast.makeText(this, "Hardware overlay was switched off (app closed unexpectedly).", Toast.LENGTH_LONG).show()
         }
         useHardwareOverlay = appPrefs.getBoolean("hw_overlay", true)
-        AudioEngine.enabled = appPrefs.getBoolean("audio_engine", false)
+        AudioEngine.enabled = true
         overlaySurfaceFilter.flipY = appPrefs.getBoolean("hw_overlay_flip", false)
 
         imageFilterRender = ImageObjectFilterRender()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        clearBluetoothRoute()
         registerAudioDeviceMonitoring()
 
         overlayContainer = findViewById(R.id.overlayContainer)
@@ -322,6 +289,26 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
         switchShowQuota.setOnCheckedChangeListener { _, isChecked -> tvApiQuota.visibility = if (isChecked) View.VISIBLE else View.GONE }
         switchShowViewers.setOnCheckedChangeListener { _, isChecked -> tvViewerCount.visibility = if (chatPollingActive && isChecked) View.VISIBLE else View.GONE }
+
+        val settingsPrefs = getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+        switchStreamHud = findViewById(R.id.switchStreamHud)
+        switchHardwareOverlay = findViewById(R.id.switchHardwareOverlay)
+        switchHardwareOverlayFlip = findViewById(R.id.switchHardwareOverlayFlip)
+        switchStreamHud.isChecked = settingsPrefs.getBoolean("stream_hud", false)
+        switchHardwareOverlay.isChecked = settingsPrefs.getBoolean("hw_overlay", true)
+        switchHardwareOverlayFlip.isChecked = settingsPrefs.getBoolean("hw_overlay_flip", false)
+        switchStreamHud.setOnCheckedChangeListener { _, enabled ->
+            settingsPrefs.edit().putBoolean("stream_hud", enabled).apply()
+            if (enabled && rtmpCamera.isStreaming) StreamStats.start(this) else if (!enabled) StreamStats.stop()
+        }
+        switchHardwareOverlay.setOnCheckedChangeListener { _, enabled ->
+            settingsPrefs.edit().putBoolean("hw_overlay", enabled).apply()
+            Toast.makeText(this, "Restart the app to apply the hardware overlay setting.", Toast.LENGTH_SHORT).show()
+        }
+        switchHardwareOverlayFlip.setOnCheckedChangeListener { _, enabled ->
+            settingsPrefs.edit().putBoolean("hw_overlay_flip", enabled).apply()
+            Toast.makeText(this, "Restart the app to apply the overlay flip setting.", Toast.LENGTH_SHORT).show()
+        }
 
         btnOverlayMenu = findViewById(R.id.btnOverlayMenu)
         btnOverlayDone = findViewById(R.id.btnOverlayDone)
@@ -388,10 +375,21 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         findViewById<Button>(R.id.btnToggleScore).setOnClickListener { popupSettings.visibility = View.GONE; if (dragScoreboard.visibility == View.VISIBLE) { dragScoreboard.visibility = View.GONE; updateSnapshot() } else { showScoreboardDialog() } }
         findViewById<Button>(R.id.btnAddLowerThird).setOnClickListener { popupSettings.visibility = View.GONE; showAddLowerThirdDialog() }
         
-        findViewById<ImageButton>(R.id.btnLayoutFull).setOnClickListener { applyCameraLayout(floatArrayOf(0f,0f,1f,1f)); popupSettings.visibility = View.GONE }
-        findViewById<ImageButton>(R.id.btnLayoutSplit).setOnClickListener { applyCameraLayout(floatArrayOf(0f,0f,0.5f,1f)); popupSettings.visibility = View.GONE }
-        findViewById<ImageButton>(R.id.btnLayoutCornerTL).setOnClickListener { applyCameraLayout(floatArrayOf(0f,0f,0.3f,0.3f)); popupSettings.visibility = View.GONE }
-        findViewById<ImageButton>(R.id.btnLayoutCornerBR).setOnClickListener { applyCameraLayout(floatArrayOf(0.7f,0.7f,1f,1f)); popupSettings.visibility = View.GONE }
+        fun bindCameraLayout(buttonId: Int, rect: FloatArray) {
+            findViewById<ImageButton>(buttonId).setOnClickListener {
+                applyCameraLayout(rect)
+                popupSettings.visibility = View.GONE
+            }
+        }
+        bindCameraLayout(R.id.btnLayoutFull, CameraLayoutFilterRender.FULL)
+        bindCameraLayout(R.id.btnLayoutSplitLeft, CameraLayoutFilterRender.SPLIT_LEFT)
+        bindCameraLayout(R.id.btnLayoutSplitRight, CameraLayoutFilterRender.SPLIT_RIGHT)
+        bindCameraLayout(R.id.btnLayoutSplitTop, CameraLayoutFilterRender.SPLIT_TOP)
+        bindCameraLayout(R.id.btnLayoutSplitBottom, CameraLayoutFilterRender.SPLIT_BOTTOM)
+        bindCameraLayout(R.id.btnLayoutCornerTL, CameraLayoutFilterRender.CORNER_TOP_LEFT)
+        bindCameraLayout(R.id.btnLayoutCornerTR, CameraLayoutFilterRender.CORNER_TOP_RIGHT)
+        bindCameraLayout(R.id.btnLayoutCornerBL, CameraLayoutFilterRender.CORNER_BOTTOM_LEFT)
+        bindCameraLayout(R.id.btnLayoutCornerBR, CameraLayoutFilterRender.CORNER_BOTTOM_RIGHT)
 
         val btnLiveText: ImageButton = findViewById(R.id.btnLiveText)
         btnLiveText.setOnClickListener { popupSettings.visibility = View.GONE; addLiveTextOverlay() }
@@ -405,7 +403,6 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             }
             target?.let { 
                 if (it != dragScoreboard) { 
-                    if (it.tag == "WEB_OVERLAY") webSyncHandler.removeCallbacks(webSyncRunnable)
                     if (it is EditText) {
                         it.clearFocus()
                         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -509,10 +506,10 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
                 val url = generatedRtmpUrl   // null means the user stopped the stream meanwhile
                 if (url != null) { try { rtmpCamera.startStream(url) } catch (e: Exception) {} }
             }.start()
-        } else { AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; try { rtmpCamera.stopStream() } catch (e: Exception) {}; Toast.makeText(this@MainActivity, "RTMP TIMEOUT: $reason", Toast.LENGTH_LONG).show(); stopChatPolling(); stopStudioTimer() } }
+        } else { StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; try { rtmpCamera.stopStream() } catch (e: Exception) {}; Toast.makeText(this@MainActivity, "RTMP TIMEOUT: $reason", Toast.LENGTH_LONG).show(); stopChatPolling(); stopStudioTimer() } }
     }
     
-    override fun onDisconnect() { AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundColor(Color.parseColor("#D32F2F")); try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); stopChatPolling(); stopStudioTimer() } }
+    override fun onDisconnect() { StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundColor(Color.parseColor("#D32F2F")); try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); stopChatPolling(); stopStudioTimer() } }
     
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); tryStartCameraPreview() }
 
@@ -544,10 +541,8 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         super.onDestroy()
         if (!rtmpCamera.isStreaming) { try { rtmpCamera.stopPreview() } catch (e: Exception) {} }
         
-        backgroundOverlayHandler.removeCallbacksAndMessages(null)
-        overlayThread.quitSafely()
-        
-        chatHandler.removeCallbacksAndMessages(null); timerHandler.removeCallbacksAndMessages(null); webSyncHandler.removeCallbacksAndMessages(null)
+        StreamStats.stop()
+        chatHandler.removeCallbacksAndMessages(null); timerHandler.removeCallbacksAndMessages(null)
         bitmapA?.let { if (!it.isRecycled) it.recycle() }; bitmapA = null; canvasA = null; bitmapB?.let { if (!it.isRecycled) it.recycle() }; bitmapB = null; canvasB = null
     }
 

@@ -3,7 +3,6 @@ package com.mblivestudio
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.view.Gravity
@@ -166,6 +165,14 @@ internal object AuthManager {
         return cachedToken!!
     }
 
+    @Synchronized
+    fun refreshAccessToken(): String {
+        cachedToken = null
+        cachedExpiry = 0L
+        cachedFor = null
+        return accessToken()
+    }
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     // ---------- in-app channel list ----------
@@ -201,16 +208,7 @@ internal object AuthManager {
                 setPadding(px(14), 0, 0, 0)
             }
             row.addView(img); row.addView(tv)
-            ch.logoUrl?.let { u ->
-                Thread {
-                    try {
-                        val stream = URL(u).openStream()
-                        val bmp = BitmapFactory.decodeStream(stream)
-                        stream.close()
-                        if (bmp != null) { val circ = activity.cropToCircle(bmp); activity.runOnUiThread { img.setImageBitmap(circ) } }
-                    } catch (e: Exception) { }
-                }.start()
-            }
+            ch.logoUrl?.let { activity.loadCircularChannelPhoto(it, img) }
             row.setOnClickListener {
                 setActive(ch.id)
                 dialog?.dismiss()

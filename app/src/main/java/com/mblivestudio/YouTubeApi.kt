@@ -31,6 +31,19 @@ internal fun MainActivity.addQuota(amount: Int) {
 
 internal fun MainActivity.updateQuotaUI() { tvApiQuota.text = "API: $dailyQuotaUsed/10K" }
 
+internal fun MainActivity.createYouTubeClient(): YouTube {
+    return YouTube.Builder(
+        NetHttpTransport(),
+        GsonFactory.getDefaultInstance(),
+        HttpRequestInitializer { request ->
+            request.headers.setAuthorization("Bearer " + AuthManager.accessToken())
+            request.connectTimeout = 10000
+            request.readTimeout = 10000
+            request.numberOfRetries = 0
+        }
+    ).setApplicationName("MBLiveStudio").build()
+}
+
 internal fun MainActivity.refreshChatOverlayText() {
     if (tvStreamChatOverlay.visibility != View.VISIBLE) return
     val maxLines = if (tvStreamChatOverlay.height > 0 && tvStreamChatOverlay.lineHeight > 0) tvStreamChatOverlay.height / tvStreamChatOverlay.lineHeight else 8
@@ -60,7 +73,7 @@ internal fun MainActivity.createYouTubeBroadcast() {
     Thread {
         addQuota(150)
         try {
-            val youtube = YouTube.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance(), HttpRequestInitializer { request -> request.headers.setAuthorization("Bearer " + AuthManager.accessToken()); request.connectTimeout = 10000; request.readTimeout = 10000; request.numberOfRetries = 0 }).setApplicationName("MBLiveStudio").build()
+            val youtube = createYouTubeClient()
             youtubeClient = youtube
             runOnUiThread { btnGoLive.text = "2/3: ROOM..." }
 
@@ -109,6 +122,7 @@ internal fun MainActivity.createYouTubeBroadcast() {
 internal fun MainActivity.stopLiveStream() {
     val activity = this
     btnGoLive.isEnabled = false; btnGoLive.text = "STOPPING..."
+    StreamStats.stop()
     Thread {
         currentBroadcastId?.let { broadcastId -> 
             try { youtubeClient?.liveBroadcasts()?.transition("complete", broadcastId, "status")?.execute() } catch (e: Exception) { e.printStackTrace() }
@@ -184,12 +198,8 @@ internal fun MainActivity.pollViewersOnce() {
             }
         } catch (e: GoogleJsonResponseException) {
             if (e.statusCode == 401) {
-                try { 
-                    // Automatically fetches a fresh token if expired and rebuilds the client
-                    val newYoutube = YouTube.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance(), HttpRequestInitializer { req -> req.headers.setAuthorization("Bearer " + AuthManager.accessToken()); req.connectTimeout = 10000; req.readTimeout = 10000; req.numberOfRetries = 0 }).setApplicationName("MBLiveStudio").build()
-                    this@pollViewersOnce.youtubeClient = newYoutube
-                    if (chatPollingActive) chatHandler.postDelayed({ pollViewersOnce() }, 2000L) 
-                } catch (ex: Exception) {}
+                try { AuthManager.refreshAccessToken() } catch (ex: Exception) { ex.printStackTrace() }
+                if (chatPollingActive) chatHandler.postDelayed({ pollViewersOnce() }, 2000L)
                 return@Thread
             }
         } catch (e: Exception) { e.printStackTrace() }
@@ -225,13 +235,8 @@ internal fun MainActivity.pollChatOnce() {
             e.printStackTrace()
             // Catch 401 Unauthorized errors caused by expired tokens and trigger a silent refresh
             if (e.statusCode == 401) {
-                try {
-                    // AuthManager.accessToken() handles its own refresh internally.
-                    // We just rebuild the client with the fresh token and resume polling.
-                    val newYoutube = YouTube.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance(), HttpRequestInitializer { req -> req.headers.setAuthorization("Bearer " + AuthManager.accessToken()); req.connectTimeout = 10000; req.readTimeout = 10000; req.numberOfRetries = 0 }).setApplicationName("MBLiveStudio").build()
-                    this@pollChatOnce.youtubeClient = newYoutube
-                    if (chatPollingActive) chatHandler.postDelayed({ pollChatOnce() }, 2000L) 
-                } catch (ex: Exception) {}
+                try { AuthManager.refreshAccessToken() } catch (ex: Exception) { ex.printStackTrace() }
+                if (chatPollingActive) chatHandler.postDelayed({ pollChatOnce() }, 2000L)
                 return@Thread
             }
             if (chatPollingActive) chatHandler.postDelayed({ pollChatOnce() }, 10000L)
@@ -260,12 +265,5 @@ internal fun MainActivity.fetchYouTubeChannelProfile() {
     val ch = AuthManager.activeChannel() ?: return
     Toast.makeText(this, "Channel Linked: ${ch.name}", Toast.LENGTH_LONG).show()
     val logoUrl = ch.logoUrl ?: return
-    Thread {
-        try {
-            val stream = java.net.URL(logoUrl).openStream()
-            val bmp = android.graphics.BitmapFactory.decodeStream(stream)
-            stream.close()
-            if (bmp != null) { val circ = cropToCircle(bmp); runOnUiThread { ivProfilePhoto.setImageBitmap(circ) } }
-        } catch (e: Exception) { e.printStackTrace() }
-    }.start()
+    loadCircularChannelPhoto(logoUrl, ivProfilePhoto)
 }

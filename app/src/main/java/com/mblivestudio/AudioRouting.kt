@@ -26,7 +26,7 @@ internal fun MainActivity.registerAudioDeviceMonitoring() {
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             if (removedDevices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) } && isBluetoothMicActive) {
-                isBluetoothMicActive = false; bluetoothCommunicationDevice = null; clearBluetoothRoute(); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter(); restartCameraForAudioChange(250)
+                isBluetoothMicActive = false; clearBluetoothRoute(); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter(); restartCameraForAudioChange(250)
             }
             updateDetectedMicRoute(false)
         }
@@ -64,20 +64,20 @@ internal fun MainActivity.toggleBluetoothMic(button: ImageButton) {
                     override fun onReceive(context: Context?, intent: Intent?) {
                         when (intent?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1)) {
                             AudioManager.SCO_AUDIO_STATE_CONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; restartCameraForAudioChange(150) }
-                            AudioManager.SCO_AUDIO_STATE_DISCONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; isBluetoothMicActive = false; bluetoothCommunicationDevice = null; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }
+                            AudioManager.SCO_AUDIO_STATE_DISCONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; isBluetoothMicActive = false; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }
                         }
                     }
                 }
                 scoStateReceiver = receiver
                 registerReceiver(receiver, android.content.IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
                 audioManager.startBluetoothSco(); audioManager.isBluetoothScoOn = true
-                scoConnectTimeoutHandler.postDelayed({ scoStateReceiver?.let { try { activity.unregisterReceiver(it) } catch (e: Exception) {} }; scoStateReceiver = null; isBluetoothMicActive = false; bluetoothCommunicationDevice = null; try { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false; audioManager.mode = AudioManager.MODE_NORMAL } catch (e: Exception) {}; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }, 8000)
+                scoConnectTimeoutHandler.postDelayed({ scoStateReceiver?.let { try { activity.unregisterReceiver(it) } catch (e: Exception) {} }; scoStateReceiver = null; isBluetoothMicActive = false; try { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false; audioManager.mode = AudioManager.MODE_NORMAL } catch (e: Exception) {}; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }, 8000)
             }
-            isBluetoothMicActive = true; bluetoothCommunicationDevice = btInput; button.setColorFilter(android.graphics.Color.parseColor("#4CAF50"))
+            isBluetoothMicActive = true; button.setColorFilter(android.graphics.Color.parseColor("#4CAF50"))
             Toast.makeText(activity, "Bluetooth mic selected", Toast.LENGTH_SHORT).show(); restartCameraForAudioChange(300)
         } catch (e: Exception) { e.printStackTrace() }
     } else {
-        clearBluetoothRoute(); isBluetoothMicActive = false; bluetoothCommunicationDevice = null; button.clearColorFilter()
+        clearBluetoothRoute(); isBluetoothMicActive = false; button.clearColorFilter()
         Toast.makeText(activity, "Bluetooth mic off", Toast.LENGTH_SHORT).show(); restartCameraForAudioChange(250)
     }
 }
@@ -85,6 +85,7 @@ internal fun MainActivity.toggleBluetoothMic(button: ImageButton) {
 @SuppressLint("MissingPermission")
 internal fun MainActivity.clearBluetoothRoute() {
     val activity = this
+    isBluetoothMicActive = false
     scoStateReceiver?.let { try { activity.unregisterReceiver(it) } catch (e: Exception) {} }; scoStateReceiver = null; scoConnectTimeoutHandler.removeCallbacksAndMessages(null)
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { audioManager.clearCommunicationDevice() } else { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false }
@@ -94,39 +95,12 @@ internal fun MainActivity.clearBluetoothRoute() {
 }
 
 internal fun MainActivity.restartCameraForAudioChange(delayMs: Long) {
-    if (rtmpCamera.isStreaming) { Handler(Looper.getMainLooper()).postDelayed({ switchAudioLive() }, delayMs); return }
+    if (rtmpCamera.isStreaming) {
+        val message = if (isBluetoothMicActive) "Bluetooth mic selected. It will take effect after the next stream start." else "Phone mic selected. It will take effect after the next stream start."
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        return
+    }
     if (!rtmpCamera.isOnPreview) return
     try { rtmpCamera.stopPreview() } catch (e: Exception) {}
     Handler(Looper.getMainLooper()).postDelayed({ tryStartCameraPreview() }, delayMs)
-}
-
-@SuppressLint("MissingPermission")
-internal fun MainActivity.findPhoneMic(): AudioDeviceInfo? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-    return audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
-}
-
-@SuppressLint("MissingPermission")
-internal fun MainActivity.findBluetoothMic(): AudioDeviceInfo? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-    return audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
-}
-
-@SuppressLint("MissingPermission")
-internal fun MainActivity.applyCurrentMicrophoneDevice(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
-    // FIX: With RtmpCamera2, the OS-level routing (AudioManager) forces the route,
-    // so we don't need direct access to audioSource to call setPreferredDevice.
-    return true
-}
-
-internal fun MainActivity.switchAudioLive() {
-    val activity = this
-    if (!rtmpCamera.isStreaming) return
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-    if (applyCurrentMicrophoneDevice()) {
-        runOnUiThread { Toast.makeText(activity, if (isBluetoothMicActive) "Bluetooth mic requested - fully applies after the next stream start" else "Phone mic requested - fully applies after the next stream start", Toast.LENGTH_LONG).show() }
-    } else {
-        runOnUiThread { Toast.makeText(activity, "Mic route could not be changed.", Toast.LENGTH_SHORT).show() }
-    }
 }

@@ -18,7 +18,7 @@ import kotlin.math.abs
 import kotlin.math.tanh
 
 /**
- * MBLiveStudio AUDIO ENGINE (beta)
+ * MBLiveStudio AUDIO ENGINE
  *
  * Why: the library's own microphone loop hands the encoder irregular chunks with timestamps taken "whenever it
  * happened to run". On some devices that shows up as periodic ticks ("tak tak") even though the microphone itself is clean.
@@ -38,7 +38,7 @@ internal object AudioEngine {
 
     /** Set by CameraPipeline once the library audio is prepared. 0 = unknown, engine stays off. */
     @Volatile var preparedRate = 0
-    @Volatile var enabled = false
+    @Volatile var enabled = true
     @Volatile var muted = false
 
     @Volatile private var running = false

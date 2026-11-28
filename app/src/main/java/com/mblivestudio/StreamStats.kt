@@ -29,6 +29,7 @@ internal object StreamStats {
     private var lastSentAudio = -1L
     private var lastSentVideo = -1L
     private var lastSampleAt = 0L
+    private var pollTask: Runnable? = null
 
     private fun call(target: Any?, name: String): Any? {
         if (target == null) return null
@@ -76,6 +77,7 @@ internal object StreamStats {
     }
 
     fun start(activity: MainActivity) {
+        if (!activity.getSharedPreferences(SETTINGS_PREFS, android.content.Context.MODE_PRIVATE).getBoolean("stream_hud", false)) { stop(); return }
         if (running) return
         running = true
         startedAt = SystemClock.elapsedRealtime()
@@ -85,10 +87,10 @@ internal object StreamStats {
         lastSentAudio = -1L
         lastSentVideo = -1L
         lastSampleAt = 0L
-        handler.post(object : Runnable {
+        val task = object : Runnable {
             override fun run() {
                 if (!running) { removeHud(); return }
-                if (activity.generatedRtmpUrl == null) { running = false; removeHud(); return }   // stream was stopped
+                if (activity.generatedRtmpUrl == null) { running = false; pollTask = null; removeHud(); return }   // stream was stopped
                 try {
                     val cam: Any = activity.rtmpCamera
                     val da = num(cam, "getDroppedAudioFrames")
@@ -131,8 +133,16 @@ internal object StreamStats {
                 } catch (e: Exception) { }
                 handler.postDelayed(this, 2000)
             }
-        })
+        }
+        pollTask = task
+        handler.post(task)
     }
 
-    fun stop() { running = false }
+    fun stop() {
+        running = false
+        pollTask?.let { handler.removeCallbacks(it) }
+        pollTask = null
+        lastBitrateBps = 0L
+        handler.post { removeHud() }
+    }
 }
