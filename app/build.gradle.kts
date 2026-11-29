@@ -15,11 +15,11 @@ android {
     compileSdk = 34
 
     signingConfigs {
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("permanentDebug") {
+            storeFile = file("mblive.jks")
+            storePassword = "mblive123"
+            keyAlias = "mblive"
+            keyPassword = "mblive123"
         }
     }
 
@@ -37,7 +37,7 @@ android {
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("permanentDebug")
         }
     }
 
