@@ -226,19 +226,22 @@ private fun MainActivity.renderOverlayFrame() {
         }
 
         // ---- do we need another frame? (moving things: web overlay, lower-third ticker) ----
-        var needsContinuousLoop = false
+        // Web overlays (live scores) keep refreshing with the screen locked too, at 1 frame per second
+        // (updateSnapshot slows itself down in background mode). The lower-third ticker pauses while locked.
+        var hasWebOverlay = false
+        var hasLowerThird = false
         try {
             for (i in 0 until overlayContainer.childCount) {
-                val tag = overlayContainer.getChildAt(i)?.tag
-                if (tag == "WEB_OVERLAY" || tag == "LOWER_THIRD") {
-                    needsContinuousLoop = true
-                    break
+                when (overlayContainer.getChildAt(i)?.tag) {
+                    "WEB_OVERLAY" -> hasWebOverlay = true
+                    "LOWER_THIRD" -> hasLowerThird = true
                 }
             }
         } catch (e: Exception) {}
+        val needsContinuousLoop = hasWebOverlay || (hasLowerThird && !isBackgrounded)
 
         val wantRetry = retryNeeded && overlayRetries++ < 150
-        if (wantRetry || refreshQueued || (needsContinuousLoop && !isBackgrounded)) {
+        if (wantRetry || refreshQueued || needsContinuousLoop) {
             refreshQueued = false
             val elapsed = SystemClock.uptimeMillis() - frameStart
             updateSnapshot(maxOf(2L, OVERLAY_INTERVALS_MS[overlayLevel] - elapsed))

@@ -524,17 +524,14 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             toggleBluetoothMic(btnBluetoothMic)
         }
 
-        // PERFECT ZOOM FIX: Sending scale multipliers (5% per click) instead of huge absolute numbers
-        findViewById<View>(R.id.btnZoomIn).setOnClickListener { 
-            try { rtmpCamera.setZoom(1.05f) } catch (e: Exception) {} 
-        }
-        findViewById<View>(R.id.btnZoomOut).setOnClickListener { 
-            try { rtmpCamera.setZoom(0.95f) } catch (e: Exception) {} 
-        }
+        // ZOOM: rtmpCamera.setZoom() takes the ABSOLUTE zoom level (1.0 = no zoom), not a multiplier,
+        // so every change starts from the current level (see zoomBy below).
+        findViewById<View>(R.id.btnZoomIn).setOnClickListener { zoomBy(1.15f) }
+        findViewById<View>(R.id.btnZoomOut).setOnClickListener { zoomBy(1f / 1.15f) }
 
         val scaleGestureDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                try { rtmpCamera.setZoom(detector.scaleFactor) } catch (e: Exception) {}
+                zoomBy(detector.scaleFactor)
                 return true
             }
         })
@@ -683,12 +680,27 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         openGlView.setAspectRatioMode(AspectRatioMode.Fill)
         surfaceReady = true
         
-        if (isBackgrounded && rtmpCamera.isStreaming) { 
+        val wasBackgrounded = isBackgrounded
+        // The screen is back: always leave background mode, live or not. (Before, this was only reset while
+        // streaming, so after the gallery / login browser / an app switch the overlay stayed stuck in
+        // background mode: 1 update per second, ticker jumping, web overlay re-laid out every frame.)
+        isBackgrounded = false
+        if (wasBackgrounded && rtmpCamera.isStreaming) { 
             try { rtmpCamera.replaceView(openGlView) } catch (e: Exception) {}
-            isBackgrounded = false
         } else if (!rtmpCamera.isOnPreview) { 
             tryStartCameraPreview() 
         } 
+        updateSnapshot()   // restart the smooth overlay loop right away
+    }
+
+    /** Multiplies the current camera zoom by [factor], kept inside the camera's own zoom range. */
+    internal fun zoomBy(factor: Float) {
+        try {
+            val range = rtmpCamera.getZoomRange()
+            val current = rtmpCamera.getZoom()
+            val next = (current * factor).coerceIn(range.lower, range.upper)
+            if (next != current) rtmpCamera.setZoom(next)
+        } catch (e: Exception) {}
     }
     
     override fun surfaceDestroyed(holder: SurfaceHolder) { 
