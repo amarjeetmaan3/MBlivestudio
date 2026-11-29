@@ -482,6 +482,23 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             }
         }
 
+        findViewById<Button>(R.id.btnCameraCropSource).setOnClickListener {
+            popupSettings.visibility = View.GONE
+            showCameraCropModeDialog()
+        }
+        findViewById<Button>(R.id.btnCameraOutputPosition).setOnClickListener {
+            popupSettings.visibility = View.GONE
+            showCameraOutputPlacement()
+        }
+        findViewById<Button>(R.id.btnCameraCropReset).setOnClickListener {
+            resetCameraCrop()
+            layoutButtonViews.forEachIndexed { i, btn ->
+                btn.setBackgroundResource(if (i == 0) R.drawable.bg_layout_tile_selected else R.drawable.bg_layout_tile)
+            }
+            updateSnapshot()
+            Toast.makeText(this, "Camera crop and output position reset.", Toast.LENGTH_SHORT).show()
+        }
+
         val btnLiveText: ImageButton = findViewById(R.id.btnLiveText)
         btnLiveText.setOnClickListener { popupSettings.visibility = View.GONE; addLiveTextOverlay() }
         

@@ -784,6 +784,56 @@
                             android:scaleType="centerInside"
                             android:src="@drawable/ic_layout_br" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnCameraCropSource"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_marginEnd="5dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_studio_action_btn"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="4dp"
+                            android:text="Crop Source"
+                            android:textAllCaps="false"
+                            android:textColor="@color/studio_text_primary"
+                            android:textSize="11sp" />
+
+                        <Button
+                            android:id="@+id/btnCameraOutputPosition"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_marginHorizontal="5dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_studio_action_btn"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="4dp"
+                            android:text="Position Output"
+                            android:textAllCaps="false"
+                            android:textColor="@color/studio_text_primary"
+                            android:textSize="11sp" />
+
+                        <Button
+                            android:id="@+id/btnCameraCropReset"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_marginStart="5dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_studio_action_btn"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="4dp"
+                            android:text="Reset"
+                            android:textAllCaps="false"
+                            android:textColor="@color/studio_text_primary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- SECTION 3: CHAT & COMMENTS -->

@@ -9,25 +9,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Places the camera feed inside a positioned/scaled box (uRect, in 0..1
- * screen-space) and fills everything outside that box with a solid
- * background color. One filter covers every layout preset (Full, Split
- * Left/Right, Split Up/Down, 4 Corners) — only the rect values change.
- *
- * Structure deliberately mirrors RootEncoder's own GreyScaleFilterRender
- * (verified against the library's real source) so it follows the exact
- * contract BaseFilterRender expects: same full-screen quad geometry,
- * same protected fields (squareVertex, MVPMatrix, STMatrix, previousTexId),
- * same initGlFilter/drawFilter/disableResources/release lifecycle.
+ * Composites a selected camera-source rectangle into an independent output rectangle.
+ * Both rectangles use normalized OpenGL coordinates (origin at bottom-left).
+ * The source crop is sampled through SurfaceTexture's transform matrix, so camera
+ * rotation and front-camera transforms remain handled by the camera pipeline.
  */
 class CameraLayoutFilterRender : BaseFilterRender() {
 
     private val squareVertexDataFilter = floatArrayOf(
-        // X,   Y,  Z,   U,   V
-        -1f, -1f, 0f, 0f, 0f, // bottom left
-        1f, -1f, 0f, 1f, 0f, // bottom right
-        -1f, 1f, 0f, 0f, 1f, // top left
-        1f, 1f, 0f, 1f, 1f  // top right
+        -1f, -1f, 0f, 0f, 0f,
+         1f, -1f, 0f, 1f, 0f,
+        -1f,  1f, 0f, 0f, 1f,
+         1f,  1f, 0f, 1f, 1f
     )
 
     private var program = -1
@@ -36,13 +29,13 @@ class CameraLayoutFilterRender : BaseFilterRender() {
     private var uMVPMatrixHandle = -1
     private var uSTMatrixHandle = -1
     private var uSamplerHandle = -1
-    private var uRectHandle = -1
+    private var uOutputRectHandle = -1
+    private var uSourceCropHandle = -1
     private var uBgColorHandle = -1
 
-    // Default = full screen, identical to no filter at all. Safest
-    // possible baseline — this is what "Full" preset uses.
-    private var rect = floatArrayOf(0f, 0f, 1f, 1f)
-    private var bgColor = floatArrayOf(0f, 0f, 0f, 1f)
+    @Volatile private var outputRect = FULL.copyOf()
+    @Volatile private var sourceCrop = FULL.copyOf()
+    @Volatile private var bgColor = floatArrayOf(0f, 0f, 0f, 1f)
 
     init {
         squareVertex = ByteBuffer.allocateDirect(squareVertexDataFilter.size * FLOAT_SIZE_BYTES)
@@ -53,13 +46,39 @@ class CameraLayoutFilterRender : BaseFilterRender() {
         Matrix.setIdentityM(STMatrix, 0)
     }
 
-    /** x0,y0,x1,y1 in 0..1 screen space. y=0 is bottom, y=1 is top. */
+    /** Sets where the sampled camera region is placed on the output canvas. */
     fun setRect(x0: Float, y0: Float, x1: Float, y1: Float) {
-        rect = floatArrayOf(x0, y0, x1, y1)
+        outputRect = normalizedRect(x0, y0, x1, y1)
+    }
+
+    fun setOutputRect(x0: Float, y0: Float, x1: Float, y1: Float) = setRect(x0, y0, x1, y1)
+
+    /** Sets which part of the transformed camera frame is sampled. */
+    fun setSourceCrop(x0: Float, y0: Float, x1: Float, y1: Float) {
+        sourceCrop = normalizedRect(x0, y0, x1, y1)
+    }
+
+    fun resetSourceCrop() {
+        sourceCrop = FULL.copyOf()
+    }
+
+    fun resetOutputRect() {
+        outputRect = FULL.copyOf()
+    }
+
+    fun getRect(): FloatArray = outputRect.copyOf()
+    fun getSourceCrop(): FloatArray = sourceCrop.copyOf()
+
+    private fun normalizedRect(x0: Float, y0: Float, x1: Float, y1: Float): FloatArray {
+        val left = minOf(x0, x1).coerceIn(0f, 1f)
+        val bottom = minOf(y0, y1).coerceIn(0f, 1f)
+        val right = maxOf(x0, x1).coerceIn(0f, 1f)
+        val top = maxOf(y0, y1).coerceIn(0f, 1f)
+        return floatArrayOf(left, bottom, maxOf(left + 0.001f, right), maxOf(bottom + 0.001f, top))
     }
 
     fun setBackgroundColor(r: Float, g: Float, b: Float) {
-        bgColor = floatArrayOf(r, g, b, 1f)
+        bgColor = floatArrayOf(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f), 1f)
     }
 
     override fun initGlFilter(context: Context) {
@@ -67,25 +86,30 @@ class CameraLayoutFilterRender : BaseFilterRender() {
             attribute vec4 aPosition;
             attribute vec2 aTextureCoord;
             uniform mat4 uMVPMatrix;
-            uniform mat4 uSTMatrix;
-            varying vec2 vTextureCoord;
+            varying vec2 vOutputCoord;
             void main() {
                 gl_Position = uMVPMatrix * aPosition;
-                vTextureCoord = (uSTMatrix * vec4(aTextureCoord, 0.0, 1.0)).xy;
+                vOutputCoord = aTextureCoord;
             }
         """.trimIndent()
 
         val fragmentShader = """
             precision mediump float;
-            varying vec2 vTextureCoord;
+            varying vec2 vOutputCoord;
             uniform sampler2D uSampler;
-            uniform vec4 uRect;
+            uniform mat4 uSTMatrix;
+            uniform vec4 uOutputRect;
+            uniform vec4 uSourceCrop;
             uniform vec4 uBgColor;
             void main() {
-                if (vTextureCoord.x >= uRect.x && vTextureCoord.x <= uRect.z &&
-                    vTextureCoord.y >= uRect.y && vTextureCoord.y <= uRect.w) {
-                    vec2 camUV = (vTextureCoord - uRect.xy) / (uRect.zw - uRect.xy);
-                    gl_FragColor = texture2D(uSampler, camUV);
+                if (vOutputCoord.x >= uOutputRect.x && vOutputCoord.x <= uOutputRect.z &&
+                    vOutputCoord.y >= uOutputRect.y && vOutputCoord.y <= uOutputRect.w) {
+                    vec2 outputSize = max(uOutputRect.zw - uOutputRect.xy, vec2(0.001));
+                    vec2 sourceSize = max(uSourceCrop.zw - uSourceCrop.xy, vec2(0.001));
+                    vec2 localCoord = clamp((vOutputCoord - uOutputRect.xy) / outputSize, 0.0, 1.0);
+                    vec2 sourceCoord = uSourceCrop.xy + localCoord * sourceSize;
+                    vec2 sampleCoord = (uSTMatrix * vec4(sourceCoord, 0.0, 1.0)).xy;
+                    gl_FragColor = texture2D(uSampler, sampleCoord);
                 } else {
                     gl_FragColor = uBgColor;
                 }
@@ -98,7 +122,8 @@ class CameraLayoutFilterRender : BaseFilterRender() {
         uMVPMatrixHandle = GLES20.glGetUniformLocation(program, "uMVPMatrix")
         uSTMatrixHandle = GLES20.glGetUniformLocation(program, "uSTMatrix")
         uSamplerHandle = GLES20.glGetUniformLocation(program, "uSampler")
-        uRectHandle = GLES20.glGetUniformLocation(program, "uRect")
+        uOutputRectHandle = GLES20.glGetUniformLocation(program, "uOutputRect")
+        uSourceCropHandle = GLES20.glGetUniformLocation(program, "uSourceCrop")
         uBgColorHandle = GLES20.glGetUniformLocation(program, "uBgColor")
     }
 
@@ -118,22 +143,22 @@ class CameraLayoutFilterRender : BaseFilterRender() {
         GLES20.glUniformMatrix4fv(uMVPMatrixHandle, 1, false, MVPMatrix, 0)
         GLES20.glUniformMatrix4fv(uSTMatrixHandle, 1, false, STMatrix, 0)
         GLES20.glUniform1i(uSamplerHandle, 0)
-        GLES20.glUniform4fv(uRectHandle, 1, rect, 0)
+        GLES20.glUniform4fv(uOutputRectHandle, 1, outputRect, 0)
+        GLES20.glUniform4fv(uSourceCropHandle, 1, sourceCrop, 0)
         GLES20.glUniform4fv(uBgColorHandle, 1, bgColor, 0)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTexId)
     }
 
-   
-
     override fun release() {
-        GLES20.glDeleteProgram(program)
+        if (program >= 0) {
+            GLES20.glDeleteProgram(program)
+            program = -1
+        }
     }
 
     companion object {
-        // Named presets — same filter, different box coordinates.
-        // (x0, y0, x1, y1) in 0..1, y measured from the bottom.
         val FULL = floatArrayOf(0f, 0f, 1f, 1f)
         val SPLIT_LEFT = floatArrayOf(0f, 0f, 0.5f, 1f)
         val SPLIT_RIGHT = floatArrayOf(0.5f, 0f, 1f, 1f)
