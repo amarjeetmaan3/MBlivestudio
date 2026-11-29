@@ -3,14 +3,15 @@
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@color/studio_obsidian">
 
-    <!-- 100% Full Screen Camera -->
+    <!-- 100% Full Screen Camera Preview -->
     <com.pedro.library.view.OpenGlView
         android:id="@+id/surfaceView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Live Stream Composited Overlay Canvas -->
     <RelativeLayout
         android:id="@+id/overlayContainer"
         android:layout_width="match_parent"
@@ -22,285 +23,1001 @@
             android:id="@+id/tvStreamChatOverlay"
             android:layout_width="300dp"
             android:layout_height="250dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:layout_margin="20dp"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:gravity="bottom"
+            android:shadowColor="#CC000000"
+            android:shadowDx="2"
+            android:shadowDy="2"
+            android:shadowRadius="6"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
-            android:shadowColor="#000000"
-            android:shadowRadius="5"
-            android:shadowDx="2"
-            android:shadowDy="2"
-            android:layout_margin="20dp"
-            android:layout_alignParentLeft="true"
-            android:layout_centerVertical="true"
-            android:gravity="bottom"
             android:visibility="gone" />
 
+        <!-- BROADCAST SCOREBOARD BUG -->
         <LinearLayout
             android:id="@+id/dragScoreboard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#A6000000"
-            android:padding="15dp"
+            android:layout_alignParentEnd="true"
             android:layout_alignParentBottom="true"
-            android:layout_alignParentRight="true"
             android:layout_margin="20dp"
+            android:background="@drawable/bg_scoreboard_card"
+            android:elevation="8dp"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="12dp"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/scoreMainText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:letterSpacing="0.02"
                 android:text="IND 245/3 (40.2)"
-                android:textColor="#FFFFFF"
-                android:textSize="32sp"
+                android:textColor="@color/studio_text_primary"
+                android:textSize="28sp"
                 android:textStyle="bold" />
+
             <TextView
                 android:id="@+id/scoreSubText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="@font/plus_jakarta_sans"
                 android:text="Target: 312 | CRR: 6.08"
-                android:textColor="#FFFF00"
-                android:textSize="18sp" />
+                android:textColor="@color/studio_amber"
+                android:textSize="15sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </RelativeLayout>
 
-    <!-- Studio Only Overlay Controls -->
+    <!-- Top Vignette Scrim for crisp legibility over bright scenes -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:layout_alignParentTop="true"
+        android:background="@drawable/bg_top_scrim" />
+
+    <!-- Studio-Only Floating Overlay Controls -->
     <ImageButton
         android:id="@+id/btnOverlayMenu"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="#CC000000"
-        android:src="@android:drawable/ic_menu_more"
-        android:tint="#FFFFFF"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_overlay_fab"
+        android:contentDescription="@string/cd_overlay_menu"
+        android:elevation="10dp"
+        android:padding="9dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_overlay_more"
         android:visibility="gone" />
 
     <Button
         android:id="@+id/btnOverlayDone"
         android:layout_width="wrap_content"
-        android:layout_height="32dp"
-        android:backgroundTint="#4CAF50"
-        android:text="✓ DONE"
+        android:layout_height="38dp"
+        android:background="@drawable/bg_btn_done"
+        android:drawableStart="@drawable/ic_check"
+        android:drawablePadding="6dp"
+        android:elevation="10dp"
+        android:fontFamily="@font/space_grotesk"
+        android:letterSpacing="0.06"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingHorizontal="16dp"
+        android:stateListAnimator="@null"
+        android:text="@string/btn_done"
         android:textColor="#FFFFFF"
         android:textSize="12sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 
-    <!-- Top Bar -->
+    <!-- TOP BROADCAST TELEMETRY & ACTION BAR -->
     <LinearLayout
+        android:id="@+id/topControlBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="16dp">
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="10dp">
 
+        <!-- Studio Brand / Channel Avatar Button -->
         <ImageView
             android:id="@+id/ivProfilePhoto"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:src="@android:drawable/sym_def_app_icon" />
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_avatar_ring"
+            android:clickable="true"
+            android:contentDescription="@string/cd_profile_channel"
+            android:elevation="6dp"
+            android:focusable="true"
+            android:padding="3dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/app_logo_circle" />
 
+        <!-- Live Timer Tally Pill -->
         <TextView
             android:id="@+id/tvLiveTimer"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
             android:layout_marginStart="8dp"
+            android:background="@drawable/bg_telemetry_live"
+            android:drawableStart="@drawable/ic_live_dot"
+            android:drawablePadding="6dp"
+            android:elevation="4dp"
+            android:fontFamily="@font/jetbrains_mono"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
             android:text="00:00:00"
-            android:textColor="#FF5252"
-            android:textSize="16sp"
+            android:textColor="#FF6B84"
+            android:textSize="13sp"
             android:textStyle="bold"
-            android:background="#80000000"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp"
             android:visibility="gone" />
 
+        <!-- Live Viewers Pill -->
         <TextView
             android:id="@+id/tvViewerCount"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="👁️ 0"
-            android:textColor="#FFEB3B"
-            android:textSize="16sp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_telemetry_viewer"
+            android:drawableStart="@drawable/ic_viewers"
+            android:drawablePadding="6dp"
+            android:elevation="4dp"
+            android:fontFamily="@font/jetbrains_mono"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="11dp"
+            android:text="0"
+            android:textColor="@color/studio_amber"
+            android:textSize="13sp"
             android:textStyle="bold"
-            android:background="#80000000"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp"
             android:visibility="gone" />
 
+        <!-- API Quota Telemetry Pill -->
         <TextView
             android:id="@+id/tvApiQuota"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
             android:layout_marginStart="8dp"
-            android:text="⚙️ 0/10K"
-            android:textColor="#03A9F4"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:background="#80000000"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp" />
+            android:background="@drawable/bg_telemetry_quota"
+            android:drawableStart="@drawable/ic_api_quota"
+            android:drawablePadding="6dp"
+            android:elevation="4dp"
+            android:fontFamily="@font/jetbrains_mono"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="11dp"
+            android:text="0/10K"
+            android:textColor="@color/studio_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
-        <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
+        <!-- Saved Streams Manager Button -->
         <Button
             android:id="@+id/btnStreamsManager"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_marginEnd="8dp"
-            android:text="📅 STREAMS"
-            android:backgroundTint="#4CAF50"
-            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_btn_streams"
+            android:drawableStart="@drawable/ic_streams"
+            android:drawablePadding="7dp"
+            android:elevation="6dp"
+            android:fontFamily="@font/space_grotesk"
+            android:letterSpacing="0.06"
+            android:minWidth="0dp"
+            android:paddingHorizontal="15dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_streams"
+            android:textAllCaps="true"
+            android:textColor="@color/studio_text_primary"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
+        <!-- Primary Broadcast GO LIVE Button -->
         <Button
             android:id="@+id/btnGoLive"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="GO LIVE"
-            android:backgroundTint="#D32F2F"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_btn_go_live"
+            android:drawableStart="@drawable/ic_live_dot"
+            android:drawablePadding="7dp"
+            android:elevation="8dp"
+            android:fontFamily="@font/space_grotesk"
+            android:letterSpacing="0.07"
+            android:minWidth="0dp"
+            android:paddingHorizontal="18dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_go_live"
+            android:textAllCaps="true"
             android:textColor="#FFFFFF"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- LEFT SIDE QUICK ACTIONS -->
+    <!-- LEFT QUICK-ACTION STUDIO DOCK -->
     <LinearLayout
+        android:id="@+id/leftActionDock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentLeft="true"
+        android:layout_alignParentStart="true"
         android:layout_centerVertical="true"
-        android:layout_marginStart="16dp"
-        android:orientation="vertical"
+        android:layout_marginStart="14dp"
         android:background="@drawable/bg_pill_menu"
-        android:paddingVertical="8dp">
+        android:elevation="8dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="10dp">
 
-        <ImageButton android:id="@+id/btnSwitchCamera" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@drawable/ic_camera_flip" android:scaleType="centerInside" android:padding="14dp" />
-        <ImageButton android:id="@+id/btnMicToggle" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@drawable/ic_mic_on" android:scaleType="centerInside" android:padding="14dp" />
-        <ImageButton android:id="@+id/btnBluetoothMic" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@drawable/ic_bluetooth" android:scaleType="centerInside" android:padding="14dp" />
-        <ImageButton android:id="@+id/btnOrientation" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_always_landscape_portrait" android:scaleType="centerInside" android:padding="14dp" />
+        <ImageButton
+            android:id="@+id/btnSwitchCamera"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_switch_camera"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_camera_flip" />
+
+        <View
+            android:layout_width="22dp"
+            android:layout_height="1dp"
+            android:layout_marginVertical="3dp"
+            android:background="#1FFFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnMicToggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_mic_toggle"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mic_on" />
+
+        <View
+            android:layout_width="22dp"
+            android:layout_height="1dp"
+            android:layout_marginVertical="3dp"
+            android:background="#1FFFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnBluetoothMic"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_bluetooth_mic"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_bluetooth" />
+
+        <View
+            android:layout_width="22dp"
+            android:layout_height="1dp"
+            android:layout_marginVertical="3dp"
+            android:background="#1FFFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnOrientation"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_orientation"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_orientation" />
     </LinearLayout>
 
-    <!-- RIGHT SIDE MENU -->
+    <!-- RIGHT STUDIO TOOL DOCK -->
     <LinearLayout
+        android:id="@+id/rightToolDock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
         android:layout_centerVertical="true"
-        android:orientation="vertical"
+        android:layout_marginEnd="14dp"
         android:background="@drawable/bg_pill_menu"
-        android:layout_marginEnd="16dp"
-        android:paddingVertical="8dp">
+        android:elevation="8dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="10dp">
 
-        <ImageButton android:id="@+id/btnLiveText" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_edit" android:scaleType="centerInside" android:padding="14dp" />
-        <ImageButton android:id="@+id/btnRemoveSelected" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@drawable/ic_remove" android:scaleType="centerInside" android:padding="14dp" />
-        <ImageButton android:id="@+id/btnSettings" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_preferences" android:scaleType="centerInside" android:padding="14dp" />
+        <ImageButton
+            android:id="@+id/btnLiveText"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_live_text"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_live_text" />
+
+        <View
+            android:layout_width="22dp"
+            android:layout_height="1dp"
+            android:layout_marginVertical="3dp"
+            android:background="#1FFFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnRemoveSelected"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_remove_selected"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_remove" />
+
+        <View
+            android:layout_width="22dp"
+            android:layout_height="1dp"
+            android:layout_marginVertical="3dp"
+            android:background="#1FFFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnSettings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_studio_settings"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_settings" />
     </LinearLayout>
 
-    <!-- Horizontal Zoom Pill -->
+    <!-- BOTTOM-RIGHT PRO ZOOM CAPSULE -->
     <LinearLayout
+        android:id="@+id/zoomControlPill"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
         android:layout_alignParentBottom="true"
-        android:orientation="horizontal"
-        android:background="@drawable/bg_pill_menu"
         android:layout_margin="16dp"
-        android:paddingHorizontal="4dp">
-        <Button android:id="@+id/btnZoomOut" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:text="-" android:textSize="24sp" android:textColor="#FFF" />
-        <Button android:id="@+id/btnZoomIn" android:layout_width="52dp" android:layout_height="52dp" android:background="@android:color/transparent" android:text="+" android:textSize="24sp" android:textColor="#FFF" />
+        android:background="@drawable/bg_pill_menu"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="4dp">
+
+        <ImageButton
+            android:id="@+id/btnZoomOut"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_zoom_out"
+            android:padding="13dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_zoom_out" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/jetbrains_mono"
+            android:letterSpacing="0.08"
+            android:paddingHorizontal="4dp"
+            android:text="ZOOM"
+            android:textColor="@color/studio_text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnZoomIn"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_dock_icon_btn"
+            android:contentDescription="@string/cd_zoom_in"
+            android:padding="13dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_zoom_in" />
     </LinearLayout>
 
-    <!-- MASTER SETTINGS POPUP -->
+    <!-- MASTER STUDIO CONTROL SHEET -->
     <LinearLayout
         android:id="@+id/popupSettings"
-        android:layout_width="wrap_content"
-        android:layout_height="500dp"
+        android:layout_width="336dp"
+        android:layout_height="match_parent"
         android:layout_centerInParent="true"
+        android:layout_marginVertical="24dp"
+        android:background="@drawable/bg_studio_sheet"
+        android:elevation="18dp"
         android:orientation="vertical"
-        android:background="@drawable/bg_pill_menu"
         android:visibility="gone">
+
+        <!-- Branded Studio Sheet Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/app_logo_circle" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.06"
+                    android:text="@string/label_studio_controls"
+                    android:textColor="@color/studio_text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:text="M.B. Live Studio"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnCloseSettingsHeader"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_dock_icon_btn"
+                android:contentDescription="@string/cd_close_panel"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#24FFFFFF" />
 
         <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="20dp">
-            
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fadeScrollbars="false"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
+
             <LinearLayout
-                android:layout_width="280dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="OVERLAYS" android:textColor="#03A9F4" android:textStyle="bold" android:layout_marginBottom="8dp"/>
-                <Button android:id="@+id/btnAddText" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Add Normal Text" android:textColor="#FFF" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnAddLowerThird" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Add Lower Third Ticker" android:textColor="#FFF" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnAddLogo" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Add Image / Logo" android:textColor="#FFF" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnAddWebOverlay" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Add Web Overlay" android:textColor="#FFF" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnToggleScore" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Show/Hide Scoreboard" android:textColor="#FFF" android:layout_marginBottom="16dp"/>
+                <!-- SECTION 1: OVERLAYS -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.12"
+                    android:text="@string/label_overlays"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CAMERA LAYOUTS" android:textColor="#03A9F4" android:textStyle="bold" android:layout_marginBottom="8dp"/>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:layout_marginBottom="16dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
-                        <ImageButton android:id="@+id/btnLayoutFull" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_full" android:contentDescription="Full camera" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutSplitLeft" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_split_l" android:contentDescription="Split left" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutSplitRight" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_split_r" android:contentDescription="Split right" android:padding="8dp"/>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_section_card"
+                    android:orientation="vertical"
+                    android:padding="10dp">
+
+                    <Button
+                        android:id="@+id/btnAddText"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_add_text"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Add Normal Text"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnAddLowerThird"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_lower_third"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Add Lower Third Ticker"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnAddLogo"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_add_image"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Add Image / Logo"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnAddWebOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_web_overlay"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Add Web Overlay"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnToggleScore"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_scoreboard"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Show / Hide Scoreboard"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- SECTION 2: CAMERA LAYOUTS -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.12"
+                    android:text="@string/label_camera_layouts"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_section_card"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutFull"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile_selected"
+                            android:contentDescription="Full camera"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_full" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutSplitLeft"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Split left"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_split_l" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutSplitRight"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Split right"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_split_r" />
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
-                        <ImageButton android:id="@+id/btnLayoutSplitTop" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_split_t" android:contentDescription="Split top" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutSplitBottom" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_split_b" android:contentDescription="Split bottom" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutCornerTL" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_tl" android:contentDescription="Top left corner" android:padding="8dp"/>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutSplitTop"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Split top"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_split_t" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutSplitBottom"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Split bottom"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_split_b" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutCornerTL"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Top left corner"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_tl" />
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
-                        <ImageButton android:id="@+id/btnLayoutCornerTR" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_tr" android:contentDescription="Top right corner" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutCornerBL" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_bl" android:contentDescription="Bottom left corner" android:padding="8dp"/>
-                        <ImageButton android:id="@+id/btnLayoutCornerBR" android:layout_width="50dp" android:layout_height="50dp" android:background="@android:color/transparent" android:src="@drawable/ic_layout_br" android:contentDescription="Bottom right corner" android:padding="8dp"/>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutCornerTR"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Top right corner"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_tr" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutCornerBL"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Bottom left corner"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_bl" />
+
+                        <ImageButton
+                            android:id="@+id/btnLayoutCornerBR"
+                            android:layout_width="0dp"
+                            android:layout_height="54dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_layout_tile"
+                            android:contentDescription="Bottom right corner"
+                            android:padding="11dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_layout_br" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CHAT &amp; COMMENTS" android:textColor="#03A9F4" android:textStyle="bold" android:layout_marginBottom="8dp"/>
-                <Button android:id="@+id/btnToggleComments" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Show Studio Chat Panel" android:textColor="#FFF" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnToggleStreamChat" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#444" android:text="Show Chat on Stream" android:textColor="#FFF" android:layout_marginBottom="16dp"/>
+                <!-- SECTION 3: CHAT & COMMENTS -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.12"
+                    android:text="@string/label_chat_comments"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API &amp; UI TOGGLES" android:textColor="#03A9F4" android:textStyle="bold" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchChatSync" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fetch Chat API" android:textColor="#FFF" android:checked="true" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchViewerSync" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fetch Viewers API" android:textColor="#FFF" android:checked="true" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchShowQuota" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Show API Quota UI" android:textColor="#FFF" android:checked="true" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchShowViewers" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Show Viewer Count UI" android:textColor="#FFF" android:checked="true" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchStreamHud" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Show Stream Diagnostics HUD" android:textColor="#FFF" android:checked="false" android:layout_marginBottom="24dp"/>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_section_card"
+                    android:orientation="vertical"
+                    android:padding="10dp">
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PERFORMANCE SETTINGS" android:textColor="#03A9F4" android:textStyle="bold" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchHardwareOverlay" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hardware Overlay (restart app to apply)" android:textColor="#FFF" android:checked="true" android:layout_marginBottom="8dp"/>
-                <Switch android:id="@+id/switchHardwareOverlayFlip" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Flip Hardware Overlay (restart app to apply)" android:textColor="#FFF" android:checked="false" android:layout_marginBottom="24dp"/>
+                    <Button
+                        android:id="@+id/btnToggleComments"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_studio_chat"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Show Studio Chat Panel"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
 
-                <Button android:id="@+id/btnCloseSettings" android:layout_width="match_parent" android:layout_height="wrap_content" android:backgroundTint="#E53935" android:text="CLOSE SETTINGS" android:textColor="#FFF"/>
+                    <Button
+                        android:id="@+id/btnToggleStreamChat"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:background="@drawable/bg_studio_action_btn"
+                        android:drawableStart="@drawable/ic_stream_chat"
+                        android:drawablePadding="12dp"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:gravity="start|center_vertical"
+                        android:paddingHorizontal="14dp"
+                        android:stateListAnimator="@null"
+                        android:text="Show Chat on Stream"
+                        android:textAllCaps="false"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- SECTION 4: API & UI TOGGLES -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.12"
+                    android:text="@string/label_api_toggles"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_section_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="8dp">
+
+                    <Switch
+                        android:id="@+id/switchChatSync"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="true"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Fetch Chat API"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
+                        android:id="@+id/switchViewerSync"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="true"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Fetch Viewers API"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
+                        android:id="@+id/switchShowQuota"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="true"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Show API Quota UI"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
+                        android:id="@+id/switchShowViewers"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="true"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Show Viewer Count UI"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
+                        android:id="@+id/switchStreamHud"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="false"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Stream Diagnostics HUD"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+                </LinearLayout>
+
+                <!-- SECTION 5: PERFORMANCE -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.12"
+                    android:text="@string/label_performance"
+                    android:textColor="@color/studio_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_section_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="8dp">
+
+                    <Switch
+                        android:id="@+id/switchHardwareOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:checked="true"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Hardware Overlay (restart)"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
+                        android:id="@+id/switchHardwareOverlayFlip"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:checked="false"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Flip Hardware Overlay (restart)"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnCloseSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_studio_close_btn"
+                    android:fontFamily="@font/space_grotesk"
+                    android:letterSpacing="0.08"
+                    android:stateListAnimator="@null"
+                    android:text="@string/btn_close_settings"
+                    android:textColor="#FF6B84"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>
 
-    <!-- Studio-Only Comments Panel (Freely Draggable with Handle) -->
+    <!-- STUDIO-ONLY DRAGGABLE COMMENTS PANEL -->
     <LinearLayout
         android:id="@+id/commentsPanel"
-        android:layout_width="260dp"
-        android:layout_height="220dp"
-        android:orientation="vertical"
-        android:background="#A6000000"
-        android:padding="6dp"
+        android:layout_width="276dp"
+        android:layout_height="236dp"
+        android:layout_alignParentStart="true"
+        android:layout_alignParentBottom="true"
         android:layout_margin="16dp"
+        android:background="@drawable/bg_floating_card"
+        android:elevation="10dp"
+        android:orientation="vertical"
+        android:padding="10dp"
         android:visibility="gone">
-        
-        <TextView 
+
+        <TextView
             android:id="@+id/tvChatDragHandle"
-            android:layout_width="match_parent" 
-            android:layout_height="wrap_content" 
-            android:text="≡ LIVE CHAT (Drag Me)" 
-            android:textColor="#03A9F4" 
-            android:textStyle="bold" 
-            android:textSize="14sp" 
-            android:padding="8dp"
-            android:background="#55000000"
-            android:layout_marginBottom="4dp"/>
-        
-        <ScrollView android:id="@+id/commentsScrollView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-            <TextView android:id="@+id/tvCommentsFeed" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="12sp" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_chat_header"
+            android:drawableStart="@drawable/ic_chat_drag"
+            android:drawablePadding="8dp"
+            android:fontFamily="@font/space_grotesk"
+            android:gravity="center_vertical"
+            android:letterSpacing="0.08"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="8dp"
+            android:text="@string/label_live_chat_drag"
+            android:textColor="@color/studio_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <ScrollView
+            android:id="@+id/commentsScrollView"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:paddingHorizontal="4dp">
+
+            <TextView
+                android:id="@+id/tvCommentsFeed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/plus_jakarta_sans"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/studio_text_primary"
+                android:textSize="13sp" />
         </ScrollView>
     </LinearLayout>
 

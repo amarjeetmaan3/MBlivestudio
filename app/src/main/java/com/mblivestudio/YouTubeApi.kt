@@ -29,7 +29,7 @@ internal fun MainActivity.addQuota(amount: Int) {
     runOnUiThread { updateQuotaUI() }
 }
 
-internal fun MainActivity.updateQuotaUI() { tvApiQuota.text = "API: $dailyQuotaUsed/10K" }
+internal fun MainActivity.updateQuotaUI() { tvApiQuota.text = "$dailyQuotaUsed/10K" }
 
 internal fun MainActivity.createYouTubeClient(): YouTube {
     return YouTube.Builder(
@@ -133,7 +133,7 @@ internal fun MainActivity.stopLiveStream() {
         try { rtmpCamera.stopStream() } catch (e: Exception) {}
         StreamingService.stop(activity)
         runOnUiThread {
-            btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundColor(Color.parseColor("#D32F2F"))
+            btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundResource(R.drawable.bg_btn_go_live)
             Toast.makeText(activity, "Stream Ended Permanently.", Toast.LENGTH_SHORT).show()
             generatedRtmpUrl = null; stopChatPolling(); stopStudioTimer()
         }
@@ -193,7 +193,7 @@ internal fun MainActivity.pollViewersOnce() {
             val details = response.items?.firstOrNull()?.liveStreamingDetails
             val viewers = details?.concurrentViewers?.toString() ?: "0"
             runOnUiThread { 
-                tvViewerCount.text = "Viewers: $viewers"
+                tvViewerCount.text = viewers
                 if (switchShowViewers.isChecked) tvViewerCount.visibility = View.VISIBLE 
             }
         } catch (e: GoogleJsonResponseException) {

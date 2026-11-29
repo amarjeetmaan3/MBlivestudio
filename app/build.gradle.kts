@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -16,11 +15,11 @@ android {
     compileSdk = 34
 
     signingConfigs {
-        create("permanentDebug") {
-            storeFile = file("mblive.jks")
-            storePassword = "mblive123"
-            keyAlias = "mblive"
-            keyPassword = "mblive123"
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
@@ -38,7 +37,7 @@ android {
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("permanentDebug")
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
     }
 
@@ -49,14 +48,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-        // This flag forces the older compiler to accept Kotlin 2.x libraries
-        freeCompilerArgs += listOf(
-            "-Xskip-metadata-version-check"
-        )
     }
 
     packaging {

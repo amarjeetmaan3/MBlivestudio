@@ -26,7 +26,7 @@ internal fun MainActivity.registerAudioDeviceMonitoring() {
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             if (removedDevices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) } && isBluetoothMicActive) {
-                isBluetoothMicActive = false; clearBluetoothRoute(); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter(); restartCameraForAudioChange(250)
+                isBluetoothMicActive = false; clearBluetoothRoute(); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).apply { clearColorFilter(); setBackgroundResource(R.drawable.bg_dock_icon_btn) }; restartCameraForAudioChange(250)
             }
             updateDetectedMicRoute(false)
         }
@@ -64,20 +64,22 @@ internal fun MainActivity.toggleBluetoothMic(button: ImageButton) {
                     override fun onReceive(context: Context?, intent: Intent?) {
                         when (intent?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1)) {
                             AudioManager.SCO_AUDIO_STATE_CONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; restartCameraForAudioChange(150) }
-                            AudioManager.SCO_AUDIO_STATE_DISCONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; isBluetoothMicActive = false; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }
+                            AudioManager.SCO_AUDIO_STATE_DISCONNECTED -> { scoConnectTimeoutHandler.removeCallbacksAndMessages(null); try { activity.unregisterReceiver(this) } catch (e: Exception) {}; scoStateReceiver = null; isBluetoothMicActive = false; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).apply { clearColorFilter(); setBackgroundResource(R.drawable.bg_dock_icon_btn) } }
                         }
                     }
                 }
                 scoStateReceiver = receiver
                 registerReceiver(receiver, android.content.IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
                 audioManager.startBluetoothSco(); audioManager.isBluetoothScoOn = true
-                scoConnectTimeoutHandler.postDelayed({ scoStateReceiver?.let { try { activity.unregisterReceiver(it) } catch (e: Exception) {} }; scoStateReceiver = null; isBluetoothMicActive = false; try { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false; audioManager.mode = AudioManager.MODE_NORMAL } catch (e: Exception) {}; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter() }, 8000)
+                scoConnectTimeoutHandler.postDelayed({ scoStateReceiver?.let { try { activity.unregisterReceiver(it) } catch (e: Exception) {} }; scoStateReceiver = null; isBluetoothMicActive = false; try { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false; audioManager.mode = AudioManager.MODE_NORMAL } catch (e: Exception) {}; updateDetectedMicRoute(false); activity.findViewById<ImageButton>(R.id.btnBluetoothMic).apply { clearColorFilter(); setBackgroundResource(R.drawable.bg_dock_icon_btn) } }, 8000)
             }
-            isBluetoothMicActive = true; button.setColorFilter(android.graphics.Color.parseColor("#4CAF50"))
+            isBluetoothMicActive = true
+            button.setColorFilter(android.graphics.Color.parseColor("#60A5FA"))
+            button.setBackgroundResource(R.drawable.bg_dock_icon_active_blue)
             Toast.makeText(activity, "Bluetooth mic selected", Toast.LENGTH_SHORT).show(); restartCameraForAudioChange(300)
         } catch (e: Exception) { e.printStackTrace() }
     } else {
-        clearBluetoothRoute(); isBluetoothMicActive = false; button.clearColorFilter()
+        clearBluetoothRoute(); isBluetoothMicActive = false; button.clearColorFilter(); button.setBackgroundResource(R.drawable.bg_dock_icon_btn)
         Toast.makeText(activity, "Bluetooth mic off", Toast.LENGTH_SHORT).show(); restartCameraForAudioChange(250)
     }
 }
@@ -91,7 +93,10 @@ internal fun MainActivity.clearBluetoothRoute() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { audioManager.clearCommunicationDevice() } else { audioManager.stopBluetoothSco(); audioManager.isBluetoothScoOn = false }
         audioManager.mode = AudioManager.MODE_NORMAL
     } catch (e: Exception) {}
-    findViewById<ImageButton>(R.id.btnBluetoothMic).clearColorFilter()
+    findViewById<ImageButton>(R.id.btnBluetoothMic).apply {
+        clearColorFilter()
+        setBackgroundResource(R.drawable.bg_dock_icon_btn)
+    }
 }
 
 internal fun MainActivity.restartCameraForAudioChange(delayMs: Long) {

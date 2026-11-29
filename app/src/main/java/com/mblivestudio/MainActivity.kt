@@ -275,12 +275,72 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             true 
         }
 
+        val rootLayoutView: RelativeLayout = findViewById(R.id.rootLayout)
+        val topControlBar: LinearLayout = findViewById(R.id.topControlBar)
+        val leftActionDock: LinearLayout = findViewById(R.id.leftActionDock)
+        val rightToolDock: LinearLayout = findViewById(R.id.rightToolDock)
+        val zoomControlPill: LinearLayout = findViewById(R.id.zoomControlPill)
+
+        rootLayoutView.setOnApplyWindowInsetsListener { _, insets ->
+            val topInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                insets.displayCutout?.safeInsetTop ?: 0
+            } else 0
+            val leftInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                insets.displayCutout?.safeInsetLeft ?: 0
+            } else 0
+            val rightInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                insets.displayCutout?.safeInsetRight ?: 0
+            } else 0
+            val bottomInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                insets.displayCutout?.safeInsetBottom ?: 0
+            } else 0
+
+            topControlBar.setPadding(
+                dp(14) + leftInset,
+                dp(14) + topInset,
+                dp(14) + rightInset,
+                dp(10)
+            )
+            (leftActionDock.layoutParams as? RelativeLayout.LayoutParams)?.let {
+                it.marginStart = dp(14) + leftInset
+                leftActionDock.layoutParams = it
+            }
+            (rightToolDock.layoutParams as? RelativeLayout.LayoutParams)?.let {
+                it.marginEnd = dp(14) + rightInset
+                rightToolDock.layoutParams = it
+            }
+            (zoomControlPill.layoutParams as? RelativeLayout.LayoutParams)?.let {
+                it.marginEnd = dp(16) + rightInset
+                it.bottomMargin = dp(16) + bottomInset
+                zoomControlPill.layoutParams = it
+            }
+            insets
+        }
+
         val popupSettings: LinearLayout = findViewById(R.id.popupSettings)
         val btnSettings: ImageButton = findViewById(R.id.btnSettings)
         val btnCloseSettings: Button = findViewById(R.id.btnCloseSettings)
-        
-        btnSettings.setOnClickListener { popupSettings.visibility = View.VISIBLE }
-        btnCloseSettings.setOnClickListener { popupSettings.visibility = View.GONE }
+        val btnCloseSettingsHeader: ImageButton = findViewById(R.id.btnCloseSettingsHeader)
+
+        fun showSettingsSheet() {
+            popupSettings.alpha = 0f
+            popupSettings.scaleX = 0.94f
+            popupSettings.scaleY = 0.94f
+            popupSettings.visibility = View.VISIBLE
+            popupSettings.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
+        }
+
+        fun hideSettingsSheet() {
+            popupSettings.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(140).withEndAction {
+                popupSettings.visibility = View.GONE
+            }.start()
+        }
+
+        btnSettings.setOnClickListener {
+            if (popupSettings.visibility == View.VISIBLE) hideSettingsSheet() else showSettingsSheet()
+        }
+        btnCloseSettings.setOnClickListener { hideSettingsSheet() }
+        btnCloseSettingsHeader.setOnClickListener { hideSettingsSheet() }
 
         switchChatSync = findViewById(R.id.switchChatSync)
         switchViewerSync = findViewById(R.id.switchViewerSync)
@@ -375,21 +435,27 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         findViewById<Button>(R.id.btnToggleScore).setOnClickListener { popupSettings.visibility = View.GONE; if (dragScoreboard.visibility == View.VISIBLE) { dragScoreboard.visibility = View.GONE; updateSnapshot() } else { showScoreboardDialog() } }
         findViewById<Button>(R.id.btnAddLowerThird).setOnClickListener { popupSettings.visibility = View.GONE; showAddLowerThirdDialog() }
         
-        fun bindCameraLayout(buttonId: Int, rect: FloatArray) {
-            findViewById<ImageButton>(buttonId).setOnClickListener {
+        val layoutButtons = listOf(
+            R.id.btnLayoutFull to CameraLayoutFilterRender.FULL,
+            R.id.btnLayoutSplitLeft to CameraLayoutFilterRender.SPLIT_LEFT,
+            R.id.btnLayoutSplitRight to CameraLayoutFilterRender.SPLIT_RIGHT,
+            R.id.btnLayoutSplitTop to CameraLayoutFilterRender.SPLIT_TOP,
+            R.id.btnLayoutSplitBottom to CameraLayoutFilterRender.SPLIT_BOTTOM,
+            R.id.btnLayoutCornerTL to CameraLayoutFilterRender.CORNER_TOP_LEFT,
+            R.id.btnLayoutCornerTR to CameraLayoutFilterRender.CORNER_TOP_RIGHT,
+            R.id.btnLayoutCornerBL to CameraLayoutFilterRender.CORNER_BOTTOM_LEFT,
+            R.id.btnLayoutCornerBR to CameraLayoutFilterRender.CORNER_BOTTOM_RIGHT
+        )
+        val layoutButtonViews = layoutButtons.map { (id, _) -> findViewById<ImageButton>(id) }
+        layoutButtons.forEachIndexed { index, (_, rect) ->
+            layoutButtonViews[index].setOnClickListener {
+                layoutButtonViews.forEachIndexed { i, btn ->
+                    btn.setBackgroundResource(if (i == index) R.drawable.bg_layout_tile_selected else R.drawable.bg_layout_tile)
+                }
                 applyCameraLayout(rect)
                 popupSettings.visibility = View.GONE
             }
         }
-        bindCameraLayout(R.id.btnLayoutFull, CameraLayoutFilterRender.FULL)
-        bindCameraLayout(R.id.btnLayoutSplitLeft, CameraLayoutFilterRender.SPLIT_LEFT)
-        bindCameraLayout(R.id.btnLayoutSplitRight, CameraLayoutFilterRender.SPLIT_RIGHT)
-        bindCameraLayout(R.id.btnLayoutSplitTop, CameraLayoutFilterRender.SPLIT_TOP)
-        bindCameraLayout(R.id.btnLayoutSplitBottom, CameraLayoutFilterRender.SPLIT_BOTTOM)
-        bindCameraLayout(R.id.btnLayoutCornerTL, CameraLayoutFilterRender.CORNER_TOP_LEFT)
-        bindCameraLayout(R.id.btnLayoutCornerTR, CameraLayoutFilterRender.CORNER_TOP_RIGHT)
-        bindCameraLayout(R.id.btnLayoutCornerBL, CameraLayoutFilterRender.CORNER_BOTTOM_LEFT)
-        bindCameraLayout(R.id.btnLayoutCornerBR, CameraLayoutFilterRender.CORNER_BOTTOM_RIGHT)
 
         val btnLiveText: ImageButton = findViewById(R.id.btnLiveText)
         btnLiveText.setOnClickListener { popupSettings.visibility = View.GONE; addLiveTextOverlay() }
@@ -417,12 +483,37 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         }
 
         btnMicToggle.setImageResource(R.drawable.ic_mic_on)
+        btnMicToggle.setBackgroundResource(R.drawable.bg_dock_icon_btn)
         btnMicToggle.setOnClickListener {
-            if (isAudioMuted) { rtmpCamera.enableAudio(); isAudioMuted = false; AudioEngine.muted = false; btnMicToggle.setImageResource(R.drawable.ic_mic_on) } 
-            else { rtmpCamera.disableAudio(); isAudioMuted = true; AudioEngine.muted = true; btnMicToggle.setImageResource(R.drawable.ic_mic_off) }
+            if (isAudioMuted) {
+                rtmpCamera.enableAudio()
+                isAudioMuted = false
+                AudioEngine.muted = false
+                btnMicToggle.setImageResource(R.drawable.ic_mic_on)
+                btnMicToggle.setBackgroundResource(R.drawable.bg_dock_icon_btn)
+            } else {
+                rtmpCamera.disableAudio()
+                isAudioMuted = true
+                AudioEngine.muted = true
+                btnMicToggle.setImageResource(R.drawable.ic_mic_off)
+                btnMicToggle.setBackgroundResource(R.drawable.bg_dock_icon_active_red)
+            }
         }
 
         btnSwitchCamera.setOnClickListener { try { rtmpCamera.switchCamera() } catch (e: Exception) { e.printStackTrace() } }
+
+        findViewById<ImageButton>(R.id.btnOrientation).setOnClickListener {
+            if (rtmpCamera.isStreaming) {
+                Toast.makeText(this, "Orientation is locked while live streaming.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            requestedOrientation = if (isLandscape) {
+                ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            }
+        }
 
         btnBluetoothMic.clearColorFilter()
         btnBluetoothMic.setOnClickListener {
@@ -434,10 +525,10 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         }
 
         // PERFECT ZOOM FIX: Sending scale multipliers (5% per click) instead of huge absolute numbers
-        findViewById<Button>(R.id.btnZoomIn).setOnClickListener { 
+        findViewById<View>(R.id.btnZoomIn).setOnClickListener { 
             try { rtmpCamera.setZoom(1.05f) } catch (e: Exception) {} 
         }
-        findViewById<Button>(R.id.btnZoomOut).setOnClickListener { 
+        findViewById<View>(R.id.btnZoomOut).setOnClickListener { 
             try { rtmpCamera.setZoom(0.95f) } catch (e: Exception) {} 
         }
 
@@ -475,7 +566,14 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         btnStreamsManager.setOnClickListener { showSavedStreamsManager() }
 
         btnGoLive.setOnClickListener {
-            if (rtmpCamera.isStreaming) { AlertDialog.Builder(this).setTitle("Stop Live Stream?").setMessage("This will end your broadcast on YouTube.").setPositiveButton("End Stream") { _, _ -> stopLiveStream() }.setNegativeButton("Cancel", null).show(); return@setOnClickListener }
+            if (rtmpCamera.isStreaming) {
+                createStudioDialogBuilder("Stop Live Stream?", "Active YouTube Broadcast")
+                    .setMessage("This will permanently end your live broadcast on YouTube.")
+                    .setPositiveButton("End Stream") { _, _ -> stopLiveStream() }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                return@setOnClickListener
+            }
             if (!rtmpCamera.isOnPreview) { tryStartCameraPreview(); Toast.makeText(this, "Camera starting, try LIVE again in a moment.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
             if (AuthManager.activeChannel() == null) { Toast.makeText(this, "Please add a YouTube channel first!", Toast.LENGTH_SHORT).show(); AuthManager.showChannelPicker(this); return@setOnClickListener }
             
@@ -487,7 +585,14 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
     override fun onConnectionSuccess() { 
         try { StreamingService.start(this@MainActivity) } catch (e: Exception) {} 
-        runOnUiThread { retryCount = 0; btnGoLive.text = "STOP STREAM"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundColor(Color.parseColor("#E53935")); Toast.makeText(this@MainActivity, "Connected! Going live on YouTube...", Toast.LENGTH_LONG).show(); if (!timerRunning) startStudioTimer() }
+        runOnUiThread {
+            retryCount = 0
+            btnGoLive.text = "STOP STREAM"
+            btnGoLive.isEnabled = true
+            btnGoLive.setBackgroundResource(R.drawable.bg_btn_stop_stream)
+            Toast.makeText(this@MainActivity, "Connected! Going live on YouTube...", Toast.LENGTH_LONG).show()
+            if (!timerRunning) startStudioTimer()
+        }
         // keep the microphone threads from ever being starved (ticks / crackle); a second pass once everything has started
         AudioBoost.apply()
         Handler(Looper.getMainLooper()).postDelayed({ AudioBoost.apply() }, 3000)
@@ -506,10 +611,36 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
                 val url = generatedRtmpUrl   // null means the user stopped the stream meanwhile
                 if (url != null) { try { rtmpCamera.startStream(url) } catch (e: Exception) {} }
             }.start()
-        } else { StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; try { rtmpCamera.stopStream() } catch (e: Exception) {}; Toast.makeText(this@MainActivity, "RTMP TIMEOUT: $reason", Toast.LENGTH_LONG).show(); stopChatPolling(); stopStudioTimer() } }
+        } else {
+            StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity)
+            runOnUiThread {
+                try { rtmpCamera.stopPreview() } catch (e: Exception) {}
+                unlockOrientation()
+                tryStartCameraPreview()
+                btnGoLive.text = "GO LIVE"
+                btnGoLive.isEnabled = true
+                btnGoLive.setBackgroundResource(R.drawable.bg_btn_go_live)
+                try { rtmpCamera.stopStream() } catch (e: Exception) {}
+                Toast.makeText(this@MainActivity, "RTMP TIMEOUT: $reason", Toast.LENGTH_LONG).show()
+                stopChatPolling()
+                stopStudioTimer()
+            }
+        }
     }
     
-    override fun onDisconnect() { StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; btnGoLive.setBackgroundColor(Color.parseColor("#D32F2F")); try { rtmpCamera.stopPreview() } catch (e: Exception) {}; unlockOrientation(); tryStartCameraPreview(); stopChatPolling(); stopStudioTimer() } }
+    override fun onDisconnect() {
+        StreamStats.stop(); AudioEngine.stop(); StreamingService.stop(this@MainActivity)
+        runOnUiThread {
+            btnGoLive.text = "GO LIVE"
+            btnGoLive.isEnabled = true
+            btnGoLive.setBackgroundResource(R.drawable.bg_btn_go_live)
+            try { rtmpCamera.stopPreview() } catch (e: Exception) {}
+            unlockOrientation()
+            tryStartCameraPreview()
+            stopChatPolling()
+            stopStudioTimer()
+        }
+    }
     
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); tryStartCameraPreview() }
 

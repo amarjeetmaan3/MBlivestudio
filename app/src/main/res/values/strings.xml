@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">M.B. Live Studio</string>
+    <string name="btn_go_live">GO LIVE</string>
+    <string name="btn_streams">STREAMS</string>
+    <string name="btn_done">DONE</string>
+    <string name="btn_close_settings">CLOSE STUDIO PANEL</string>
+    <string name="label_studio_controls">STUDIO CONTROLS</string>
+    <string name="label_overlays">OVERLAYS</string>
+    <string name="label_camera_layouts">CAMERA LAYOUTS</string>
+    <string name="label_chat_comments">CHAT &amp; COMMENTS</string>
+    <string name="label_api_toggles">TELEMETRY &amp; API</string>
+    <string name="label_performance">PERFORMANCE</string>
+    <string name="label_live_chat_drag">LIVE CHAT</string>
+    <string name="cd_profile_channel">YouTube channel selector</string>
+    <string name="cd_switch_camera">Switch camera</string>
+    <string name="cd_mic_toggle">Toggle microphone</string>
+    <string name="cd_bluetooth_mic">Toggle Bluetooth microphone</string>
+    <string name="cd_orientation">Toggle screen orientation</string>
+    <string name="cd_live_text">Add quick live text</string>
+    <string name="cd_remove_selected">Remove selected overlay</string>
+    <string name="cd_studio_settings">Open studio controls</string>
+    <string name="cd_overlay_menu">Overlay options</string>
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
+    <string name="cd_close_panel">Close studio panel</string>
+</resources>

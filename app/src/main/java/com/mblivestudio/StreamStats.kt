@@ -55,15 +55,16 @@ internal object StreamStats {
         if (existing != null && existing.parent != null) return existing
         val density = activity.resources.displayMetrics.density
         val tv = TextView(activity).apply {
-            setBackgroundColor(Color.argb(170, 0, 0, 0))
-            setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_hud_diagnostics)
+            setTextColor(Color.parseColor("#E2E8F0"))
             textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+            typeface = activity.studioMonoFont()
+            setLineSpacing(2f, 1.15f)
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
         }
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            topMargin = (64 * density).toInt()
+            topMargin = (72 * density).toInt()
         }
         activity.addContentView(tv, lp)
         hud = tv

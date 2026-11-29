@@ -49,16 +49,24 @@ internal fun MainActivity.updateOverlayMenuButtonPosition() {
     val target = selectedOverlay
     if (target == null || currentMode != "DRAG") { btnOverlayMenu.visibility = View.GONE; return }
     btnOverlayMenu.visibility = View.VISIBLE
-    btnOverlayMenu.x = target.x + (target.width * target.scaleX) - (32 * resources.displayMetrics.density)
-    btnOverlayMenu.y = target.y - (16 * resources.displayMetrics.density)
+    btnOverlayMenu.x = target.x + (target.width * target.scaleX) - (40 * resources.displayMetrics.density)
+    btnOverlayMenu.y = target.y - (20 * resources.displayMetrics.density)
 }
 
-internal fun MainActivity.positionDoneButton(target: View) { btnOverlayDone.x = target.x; btnOverlayDone.y = target.y - (40 * resources.displayMetrics.density) }
+internal fun MainActivity.positionDoneButton(target: View) { btnOverlayDone.x = target.x; btnOverlayDone.y = target.y - (46 * resources.displayMetrics.density) }
 
 @SuppressLint("ClickableViewAccessibility")
 internal fun MainActivity.addResizeHandle(target: View, xAlign: Float, yAlign: Float, wMult: Int, hMult: Int, isEdge: Boolean) {
-    val size = ((if (isEdge) 12 else 24) * resources.displayMetrics.density).toInt()
-    val handle = View(this).apply { layoutParams = RelativeLayout.LayoutParams(size, size); setBackgroundColor(if (isEdge) Color.parseColor("#8800BCD4") else Color.parseColor("#00BCD4")) }
+    val density = resources.displayMetrics.density
+    val size = ((if (isEdge) 16 else 24) * density).toInt()
+    val handle = View(this).apply {
+        layoutParams = RelativeLayout.LayoutParams(size, size)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(if (isEdge) Color.parseColor("#CC00E5FF") else Color.parseColor("#00E5FF"))
+            setStroke((2 * density).toInt(), Color.WHITE)
+        }
+    }
     val root = findViewById<RelativeLayout>(R.id.rootLayout); root.addView(handle); resizeHandles.add(handle)
     val updateHandlePos = { handle.x = target.x + (target.width * target.scaleX * xAlign) - size / 2; handle.y = target.y + (target.height * target.scaleY * yAlign) - size / 2 }
     updateHandlePos()
@@ -83,10 +91,28 @@ internal fun MainActivity.addResizeHandle(target: View, xAlign: Float, yAlign: F
 
 internal fun MainActivity.showCropFrame(target: View) {
     val root = findViewById<RelativeLayout>(R.id.rootLayout); val density = resources.displayMetrics.density
-    val border = View(this).apply { layoutParams = RelativeLayout.LayoutParams(target.width, target.height); background = android.graphics.drawable.GradientDrawable().apply { setStroke((2 * density).toInt(), Color.parseColor("#00BCD4")); setColor(Color.TRANSPARENT) }; x = target.x; y = target.y; isClickable = false }
+    val border = View(this).apply {
+        layoutParams = RelativeLayout.LayoutParams(target.width, target.height)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setStroke((2 * density).toInt(), Color.parseColor("#00E5FF"))
+            cornerRadius = 8 * density
+            setColor(Color.TRANSPARENT)
+        }
+        x = target.x; y = target.y; isClickable = false
+    }
     root.addView(border); cropFrameViews.add(border)
     listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f).forEach { (xAlign, yAlign) ->
-        val dot = View(this).apply { layoutParams = RelativeLayout.LayoutParams((16 * density).toInt(), (16 * density).toInt()); setBackgroundColor(Color.parseColor("#00BCD4")); x = target.x + (target.width * xAlign) - (8 * density); y = target.y + (target.height * yAlign) - (8 * density); isClickable = false }
+        val dot = View(this).apply {
+            layoutParams = RelativeLayout.LayoutParams((16 * density).toInt(), (16 * density).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.parseColor("#00E5FF"))
+                setStroke((2 * density).toInt(), Color.WHITE)
+            }
+            x = target.x + (target.width * xAlign) - (8 * density)
+            y = target.y + (target.height * yAlign) - (8 * density)
+            isClickable = false
+        }
         root.addView(dot); cropFrameViews.add(dot)
     }
 }
@@ -128,12 +154,12 @@ internal fun MainActivity.enterCropMode(target: View) {
 internal fun MainActivity.addLiveTextOverlay() {
     val liveEditText = EditText(this).apply {
         hint = "Start typing..."
-        setHintTextColor(Color.argb(128, 255, 255, 255))
-        setTextColor(Color.YELLOW)
+        setHintTextColor(Color.argb(140, 255, 255, 255))
+        setTextColor(Color.parseColor("#FFB800"))
         textSize = 30f
-        setTypeface(null, Typeface.BOLD)
+        typeface = studioDisplayFont()
         background = null
-        setShadowLayer(5f, 2f, 2f, Color.BLACK)
+        setShadowLayer(6f, 2f, 2f, Color.BLACK)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         layoutParams = RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT).apply { addRule(RelativeLayout.CENTER_IN_PARENT, RelativeLayout.TRUE) }
         setOnFocusChangeListener { _, hasFocus -> if (!hasFocus && text.toString().trim().isEmpty()) { overlayContainer.removeView(this); if (selectedOverlay == this) { selectedOverlay = null; updateOverlayMenuButtonPosition() }; updateSnapshot() } }

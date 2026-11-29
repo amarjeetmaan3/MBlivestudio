@@ -181,33 +181,63 @@ internal object AuthManager {
             Toast.makeText(activity, "Stop the stream before switching channel", Toast.LENGTH_SHORT).show()
             return
         }
-        val density = activity.resources.displayMetrics.density
-        fun px(v: Int) = (v * density).toInt()
         var dialog: AlertDialog? = null
         val active = activeChannel()
 
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(px(12), px(8), px(12), px(8))
+            setPadding(activity.dp(16), activity.dp(14), activity.dp(16), activity.dp(12))
         }
 
-        for (ch in channels()) {
+        val list = channels()
+        if (list.isEmpty()) {
+            root.addView(TextView(activity).apply {
+                text = "No YouTube channel connected yet. Add your channel to start live streaming."
+                textSize = 13f
+                typeface = activity.studioBodyFont()
+                setTextColor(Color.parseColor("#94A3B8"))
+                setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(14))
+            })
+        }
+
+        for (ch in list) {
+            val isSelected = ch.id == active?.id
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(px(8), px(10), px(8), px(10))
+                setBackgroundResource(if (isSelected) R.drawable.bg_layout_tile_selected else R.drawable.bg_channel_row)
+                setPadding(activity.dp(12), activity.dp(10), activity.dp(14), activity.dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = activity.dp(8) }
             }
             val img = ImageView(activity).apply {
-                layoutParams = LinearLayout.LayoutParams(px(44), px(44))
-                setImageResource(android.R.drawable.sym_def_app_icon)
+                layoutParams = LinearLayout.LayoutParams(activity.dp(42), activity.dp(42))
+                setBackgroundResource(R.drawable.bg_avatar_ring)
+                setPadding(activity.dp(2), activity.dp(2), activity.dp(2), activity.dp(2))
+                setImageResource(R.drawable.app_logo_circle)
             }
             val tv = TextView(activity).apply {
-                text = ch.name + if (ch.id == active?.id) "   \u2713" else ""
-                textSize = 16f
-                setTextColor(Color.BLACK)
-                setPadding(px(14), 0, 0, 0)
+                text = ch.name
+                textSize = 15f
+                typeface = activity.studioDisplayFont()
+                setTextColor(Color.parseColor("#F8FAFC"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = activity.dp(12)
+                }
             }
-            row.addView(img); row.addView(tv)
+            row.addView(img)
+            row.addView(tv)
+            if (isSelected) {
+                row.addView(TextView(activity).apply {
+                    text = "ACTIVE"
+                    textSize = 10f
+                    typeface = activity.studioMonoFont()
+                    setTextColor(Color.parseColor("#00E5FF"))
+                    setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4))
+                })
+            }
             ch.logoUrl?.let { activity.loadCircularChannelPhoto(it, img) }
             row.setOnClickListener {
                 setActive(ch.id)
@@ -216,36 +246,45 @@ internal object AuthManager {
             }
             row.setOnLongClickListener {
                 dialog?.dismiss()
-                AlertDialog.Builder(activity).setTitle("Remove ${ch.name}?")
+                activity.createStudioDialogBuilder("Remove Channel?", ch.name)
+                    .setMessage("Remove ${ch.name} from M.B. Live Studio?")
                     .setPositiveButton("Remove") { _, _ ->
                         removeChannel(ch.id)
-                        if (activeChannel() == null) activity.ivProfilePhoto.setImageResource(android.R.drawable.sym_def_app_icon)
+                        if (activeChannel() == null) activity.ivProfilePhoto.setImageResource(R.drawable.app_logo_circle)
                         else activity.fetchYouTubeChannelProfile()
-                    }.setNegativeButton("Cancel", null).show()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
                 true
             }
             root.addView(row)
         }
 
-        val add = TextView(activity).apply {
-            text = "+  Add YouTube channel"
-            textSize = 16f
-            setTextColor(Color.parseColor("#1565C0"))
-            setPadding(px(8), px(16), px(8), px(10))
+        val addBtn = activity.createStudioButton("+ ADD YOUTUBE CHANNEL", StudioBtnStyle.PRIMARY_CRIMSON).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = activity.dp(6) }
             setOnClickListener { dialog?.dismiss(); startLogin(activity) }
         }
-        root.addView(add)
-        if (channels().isNotEmpty()) {
+        root.addView(addBtn)
+
+        if (list.isNotEmpty()) {
             root.addView(TextView(activity).apply {
-                text = "Tap = switch channel   |   Long-press = remove"
-                textSize = 12f
-                setTextColor(Color.GRAY)
-                setPadding(px(8), px(6), px(8), px(4))
+                text = "Tap to switch channel  •  Long-press to remove"
+                textSize = 11f
+                typeface = activity.studioBodyFont()
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#64748B"))
+                setPadding(activity.dp(8), activity.dp(10), activity.dp(8), activity.dp(4))
             })
         }
 
         val scroll = ScrollView(activity).apply { addView(root) }
-        dialog = AlertDialog.Builder(activity).setTitle("YouTube Channels").setView(scroll).setNegativeButton("Close", null).create()
+        dialog = activity.createStudioDialogBuilder("YouTube Channels", "Multi-channel studio switcher")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
         dialog.show()
     }
 }

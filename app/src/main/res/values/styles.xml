@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MBLiveStudio" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/studio_obsidian</item>
+        <item name="android:colorPrimary">@color/studio_crimson</item>
+        <item name="android:colorPrimaryDark">@color/studio_obsidian</item>
+        <item name="android:colorAccent">@color/studio_cyan</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:alertDialogTheme">@style/Theme.MBLiveStudio.Dialog</item>
+        <item name="android:dialogTheme">@style/Theme.MBLiveStudio.Dialog</item>
+        <item name="android:popupMenuStyle">@style/StudioPopupMenu</item>
+    </style>
+
+    <style name="Theme.MBLiveStudio.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/studio_cyan</item>
+        <item name="android:colorPrimary">@color/studio_crimson</item>
+        <item name="android:textColorPrimary">@color/studio_text_primary</item>
+        <item name="android:textColorSecondary">@color/studio_text_secondary</item>
+        <item name="android:windowBackground">@drawable/bg_dialog_surface</item>
+    </style>
+
+    <style name="StudioPopupMenu" parent="@android:style/Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_dialog_surface</item>
+    </style>
+</resources>

@@ -54,10 +54,9 @@ internal object Updater {
                 if (apkUrl == null) return@Thread
                 val url: String = apkUrl
                 activity.runOnUiThread {
-                    AlertDialog.Builder(activity)
-                        .setTitle("Update available")
+                    activity.createStudioDialogBuilder("Update Available", "M.B. Live Studio")
                         .setMessage("New version ${tag.removePrefix("v")} is ready.\nYou have ${BuildConfig.VERSION_NAME}.")
-                        .setPositiveButton("Update now") { _, _ -> download(activity, url) }
+                        .setPositiveButton("Update Now") { _, _ -> download(activity, url) }
                         .setNegativeButton("Later", null)
                         .show()
                 }
