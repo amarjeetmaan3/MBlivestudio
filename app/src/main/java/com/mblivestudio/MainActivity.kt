@@ -200,6 +200,30 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         }
         updateSnapshot()
         setupSmart16by9Layout()
+        applySettingsSheetOrientation(newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+    }
+
+    /** Portrait: one column, 336dp card. Landscape: three columns across most of the screen width. */
+    private fun applySettingsSheetOrientation(isLandscape: Boolean) {
+        val sheet = findViewById<LinearLayout>(R.id.popupSettings) ?: return
+        val columns = findViewById<LinearLayout>(R.id.settingsColumns) ?: return
+        val cols = listOf(R.id.settingsCol1, R.id.settingsCol2, R.id.settingsCol3).map { findViewById<LinearLayout>(it) }
+        val screenW = resources.displayMetrics.widthPixels
+        sheet.layoutParams = sheet.layoutParams.apply {
+            width = if (isLandscape) minOf((screenW * 0.9f).toInt(), dp(960)) else dp(336)
+        }
+        columns.orientation = if (isLandscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        cols.forEachIndexed { i, col ->
+            col.layoutParams = if (isLandscape) {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i < cols.size - 1) marginEnd = dp(14)
+                }
+            } else {
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+        }
+        findViewById<View>(R.id.btnCloseSettings)?.visibility = if (isLandscape) View.GONE else View.VISIBLE
+        sheet.requestLayout()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -318,6 +342,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         }
 
         val popupSettings: LinearLayout = findViewById(R.id.popupSettings)
+        applySettingsSheetOrientation(resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         val btnSettings: ImageButton = findViewById(R.id.btnSettings)
         val btnCloseSettings: Button = findViewById(R.id.btnCloseSettings)
         val btnCloseSettingsHeader: ImageButton = findViewById(R.id.btnCloseSettingsHeader)

@@ -507,9 +507,16 @@
             android:paddingVertical="14dp">
 
             <LinearLayout
+                android:id="@+id/settingsColumns"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/settingsCol1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                 <!-- SECTION 1: OVERLAYS -->
                 <TextView
@@ -620,6 +627,14 @@
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/settingsCol2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                 <!-- SECTION 2: CAMERA LAYOUTS -->
                 <TextView
@@ -827,6 +842,14 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/settingsCol3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
                 <!-- SECTION 4: API & UI TOGGLES -->
                 <TextView
                     android:layout_width="wrap_content"
@@ -967,6 +990,7 @@
                     android:textColor="#FF6B84"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
     </LinearLayout>
