@@ -78,6 +78,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
     internal val cropFrameViews = mutableListOf<View>()
 
     internal var selectedOverlay: View? = null
+    internal val lockedOverlays = mutableSetOf<View>()
     
     internal var isAudioMuted = false
     internal var isBluetoothMicActive = false
@@ -411,8 +412,10 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         btnOverlayMenu.setOnClickListener {
             val target = selectedOverlay ?: return@setOnClickListener
             val popup = PopupMenu(this, btnOverlayMenu)
-            popup.menu.add("Resize")
-            if (target !is TextView && target.tag != "LOWER_THIRD") popup.menu.add("Crop")
+            val isLocked = target in lockedOverlays
+            popup.menu.add(if (isLocked) "Unlock" else "Lock")
+            if (!isLocked) popup.menu.add("Resize")
+            if (!isLocked && target !is TextView && target.tag != "LOWER_THIRD") popup.menu.add("Crop")
             if (target is TextView || target is EditText || target.tag == "LOWER_THIRD") popup.menu.add("Change Color")
             if (visibleOverlayLayerCount() > 1) {
                 popup.menu.add("Bring to Front")
@@ -422,6 +425,16 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             }
             popup.setOnMenuItemClickListener { item ->
                 when (item.title) {
+                    "Lock" -> {
+                        lockedOverlays.add(target)
+                        Toast.makeText(this, "Overlay locked", Toast.LENGTH_SHORT).show()
+                        updateOverlayMenuButtonPosition()
+                    }
+                    "Unlock" -> {
+                        lockedOverlays.remove(target)
+                        Toast.makeText(this, "Overlay unlocked", Toast.LENGTH_SHORT).show()
+                        updateOverlayMenuButtonPosition()
+                    }
                     "Resize" -> enterResizeMode(target)
                     "Crop" -> enterCropMode(target)
                     "Change Color" -> showCustomColorPickerDialog()

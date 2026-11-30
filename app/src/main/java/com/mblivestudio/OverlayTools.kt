@@ -28,15 +28,15 @@ internal fun MainActivity.addImageOverlayToScreen(bitmap: Bitmap) {
 
 @SuppressLint("ClickableViewAccessibility")
 internal fun MainActivity.makeDraggableAndScalable(view: View) {
-    val scaleGestureDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() { override fun onScale(detector: ScaleGestureDetector): Boolean { if (view is WebView) return false; view.scaleX *= detector.scaleFactor; view.scaleY *= detector.scaleFactor; return true } })
+    val scaleGestureDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() { override fun onScale(detector: ScaleGestureDetector): Boolean { if (view in lockedOverlays || view is WebView) return false; view.scaleX *= detector.scaleFactor; view.scaleY *= detector.scaleFactor; return true } })
     var localDX = 0f; var localDY = 0f
     view.setOnTouchListener { v, event ->
         if (currentMode != "DRAG") return@setOnTouchListener false
         scaleGestureDetector.onTouchEvent(event)
         if (!scaleGestureDetector.isInProgress) {
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { localDX = v.x - event.rawX; localDY = v.y - event.rawY; selectedOverlay = v; updateOverlayMenuButtonPosition() }
-                MotionEvent.ACTION_MOVE -> { v.x = event.rawX + localDX; v.y = event.rawY + localDY; updateOverlayMenuButtonPosition(); updateSnapshot(50) }
+                MotionEvent.ACTION_DOWN -> { selectedOverlay = v; updateOverlayMenuButtonPosition(); localDX = v.x - event.rawX; localDY = v.y - event.rawY }
+                MotionEvent.ACTION_MOVE -> { if (v !in lockedOverlays) { v.x = event.rawX + localDX; v.y = event.rawY + localDY; updateOverlayMenuButtonPosition(); updateSnapshot(50) } }
                 MotionEvent.ACTION_UP -> { updateSnapshot() }
             }
         }
