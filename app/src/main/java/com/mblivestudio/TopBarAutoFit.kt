@@ -31,6 +31,12 @@ internal fun MainActivity.setupTopBarAutoFit() {
     }
 }
 
+/** Force a fresh fit (used after rotation, in case a layout pass was missed). */
+internal fun MainActivity.refreshTopBarFit() {
+    topBarState.lastSignature = ""
+    fitTopBar()
+}
+
 /** Only things that change the space needed (not the sizes we change ourselves). */
 private fun MainActivity.topBarSignature(bar: LinearLayout): String {
     val timer = findViewById<TextView>(R.id.tvLiveTimer)
