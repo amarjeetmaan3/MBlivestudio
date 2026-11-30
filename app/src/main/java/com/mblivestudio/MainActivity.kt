@@ -273,6 +273,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         registerAudioDeviceMonitoring()
 
         overlayContainer = findViewById(R.id.overlayContainer)
+        setupOverlayLayerOrder()
 
         setupSmart16by9Layout()
 
@@ -413,11 +414,21 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
             popup.menu.add("Resize")
             if (target !is TextView && target.tag != "LOWER_THIRD") popup.menu.add("Crop")
             if (target is TextView || target is EditText || target.tag == "LOWER_THIRD") popup.menu.add("Change Color")
+            if (visibleOverlayLayerCount() > 1) {
+                popup.menu.add("Bring to Front")
+                popup.menu.add("Bring Forward")
+                popup.menu.add("Send Backward")
+                popup.menu.add("Send to Back")
+            }
             popup.setOnMenuItemClickListener { item ->
                 when (item.title) {
                     "Resize" -> enterResizeMode(target)
                     "Crop" -> enterCropMode(target)
                     "Change Color" -> showCustomColorPickerDialog()
+                    "Bring to Front" -> moveOverlayLayer(target, LayerMove.TO_FRONT)
+                    "Bring Forward" -> moveOverlayLayer(target, LayerMove.FORWARD)
+                    "Send Backward" -> moveOverlayLayer(target, LayerMove.BACKWARD)
+                    "Send to Back" -> moveOverlayLayer(target, LayerMove.TO_BACK)
                 }
                 true
             }
