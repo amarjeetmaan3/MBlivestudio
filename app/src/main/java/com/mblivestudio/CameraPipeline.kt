@@ -88,7 +88,7 @@ internal fun MainActivity.tryStartCameraPreview() {
     }
 
     if (isSuccess && aReady) {
-        cameraLayoutFilter.setRect(0f, 0f, 1f, 1f)
+        // Keep the current layout / camera crop across preview restarts (rotation etc.).
         cameraLayoutFilter.setBackgroundColor(0.07f, 0.07f, 0.07f)
         rtmpCamera.getGlInterface().setFilter(cameraLayoutFilter)
 

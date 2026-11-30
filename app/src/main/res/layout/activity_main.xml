@@ -144,6 +144,15 @@
             android:scaleType="centerCrop"
             android:src="@drawable/app_logo_circle" />
 
+        <!-- Telemetry pills: get only the space left after the buttons, so GO LIVE is never pushed off -->
+        <LinearLayout
+            android:id="@+id/topTelemetryGroup"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
         <!-- Live Timer Tally Pill -->
         <TextView
             android:id="@+id/tvLiveTimer"
@@ -199,11 +208,7 @@
             android:textColor="@color/studio_cyan"
             android:textSize="12sp"
             android:textStyle="bold" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+        </LinearLayout>
 
         <!-- Saved Streams Manager Button -->
         <Button
@@ -801,7 +806,7 @@
                             android:background="@drawable/bg_studio_action_btn"
                             android:minWidth="0dp"
                             android:paddingHorizontal="4dp"
-                            android:text="Crop Source"
+                            android:text="Camera Crop"
                             android:textAllCaps="false"
                             android:textColor="@color/studio_text_primary"
                             android:textSize="11sp" />
@@ -815,7 +820,7 @@
                             android:background="@drawable/bg_studio_action_btn"
                             android:minWidth="0dp"
                             android:paddingHorizontal="4dp"
-                            android:text="Position Output"
+                            android:text="Move / Resize"
                             android:textAllCaps="false"
                             android:textColor="@color/studio_text_primary"
                             android:textSize="11sp" />

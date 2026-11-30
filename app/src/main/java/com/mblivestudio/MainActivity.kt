@@ -279,6 +279,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         tvLiveTimer = findViewById(R.id.tvLiveTimer)
         tvViewerCount = findViewById(R.id.tvViewerCount)
         tvApiQuota = findViewById(R.id.tvApiQuota)
+        setupTopBarAutoFit()
         
         loadQuota()
 
