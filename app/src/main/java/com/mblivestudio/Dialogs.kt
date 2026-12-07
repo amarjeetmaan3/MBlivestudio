@@ -18,6 +18,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.*
+import com.google.api.services.youtube.model.LiveBroadcast
 import java.util.Calendar
 
 internal fun MainActivity.showGoLiveDialog() {
@@ -79,6 +80,25 @@ internal fun MainActivity.showGoLiveDialog() {
     val btnThumbnail = createStudioButton("Choose Custom Thumbnail", StudioBtnStyle.SECONDARY_GLASS)
     val btnConfirmLive = createStudioButton("CREATE STREAM", StudioBtnStyle.PRIMARY_CRIMSON)
 
+    // Use a live already created on YouTube (keeps its title, tags, thumbnail, description as set there)
+    var chosenExisting: LiveBroadcast? = null
+    val btnExisting = createStudioButton("Use Existing YouTube Live", StudioBtnStyle.SECONDARY_GLASS)
+    btnExisting.setOnClickListener {
+        if (chosenExisting != null) {
+            chosenExisting = null
+            btnExisting.text = "Use Existing YouTube Live"
+            etTitle.isEnabled = true; etDesc.isEnabled = true; spinner.isEnabled = true
+            btnTime.isEnabled = true; btnThumbnail.isEnabled = true
+        } else {
+            showExistingBroadcastPicker { b ->
+                chosenExisting = b
+                btnExisting.text = "Using: ${b.snippet?.title ?: "live"}  (tap to clear)"
+                etTitle.isEnabled = false; etDesc.isEnabled = false; spinner.isEnabled = false
+                btnTime.isEnabled = false; btnThumbnail.isEnabled = false
+            }
+        }
+    }
+
     btnTime.setOnClickListener {
         val c = Calendar.getInstance()
         DatePickerDialog(activity, { _, y, m, d ->
@@ -91,6 +111,7 @@ internal fun MainActivity.showGoLiveDialog() {
     }
 
     val items: List<View> = listOf(
+        btnExisting,
         createStudioSectionHeader("Broadcast Details"),
         etTitle,
         etDesc,
@@ -151,7 +172,8 @@ internal fun MainActivity.showGoLiveDialog() {
         if (rtmpCamera.isOnPreview) { rtmpCamera.stopPreview() }
         surfaceReady = true
         tryStartCameraPreview()
-        createYouTubeBroadcast()
+        val existing = chosenExisting
+        if (existing != null) useExistingYouTubeBroadcast(existing) else createYouTubeBroadcast()
     }
     dialog.show()
 }
