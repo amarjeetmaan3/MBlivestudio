@@ -110,12 +110,8 @@ internal fun MainActivity.useExistingYouTubeBroadcast(existing: LiveBroadcast) {
             } else null
 
             val liveStream = stream ?: run {
-                // live has no stream key yet: make one and bind it (does not touch title/tags/thumbnail)
-                addQuota(100)
-                val created = youtube.liveStreams().insert("snippet,cdn", LiveStream().apply {
-                    snippet = LiveStreamSnippet().apply { this.title = "$title - Key" }
-                    cdn = CdnSettings().apply { ingestionType = "rtmp"; resolution = "variable"; frameRate = "variable" }
-                }).execute()
+                // live has no stream key yet: bind the app's one reusable key (title/tags/thumbnail untouched)
+                val created = getOrCreateAppStream(youtube)
                 addQuota(50)
                 youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = created.id }.execute()
                 created
@@ -148,4 +144,21 @@ internal fun MainActivity.useExistingYouTubeBroadcast(existing: LiveBroadcast) {
             }
         }
     }.start()
+}
+
+/**
+ * One reusable stream key for the whole app, so YouTube Studio's key dropdown does not fill up
+ * with a new "<title> - Key" entry for every live. Finds it by name, creates it only the first time.
+ */
+internal fun MainActivity.getOrCreateAppStream(youtube: com.google.api.services.youtube.YouTube): LiveStream {
+    val keyName = "MB Live Studio - Key"
+    addQuota(1)
+    val found = youtube.liveStreams().list("snippet,cdn,status").setMine(true).setMaxResults(50L).execute()
+        .items?.firstOrNull { it.snippet?.title == keyName }
+    if (found != null) return found
+    addQuota(100)
+    return youtube.liveStreams().insert("snippet,cdn", LiveStream().apply {
+        snippet = LiveStreamSnippet().apply { title = keyName }
+        cdn = CdnSettings().apply { ingestionType = "rtmp"; resolution = "variable"; frameRate = "variable" }
+    }).execute()
 }
