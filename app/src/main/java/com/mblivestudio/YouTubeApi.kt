@@ -166,6 +166,30 @@ internal fun MainActivity.ensureBroadcastGoesLive() {
                             youtube.liveBroadcasts().transition("live", broadcastId, "status").execute()
                         } catch (e: Exception) {
                             e.printStackTrace()
+                            // Lives created on YouTube Studio usually have the monitor stream on:
+                            // YouTube then wants "testing" first, and only after that "live".
+                            try {
+                                if (lifeCycleStatus != "testing" && lifeCycleStatus != "testStarting") {
+                                    addQuota(50)
+                                    youtube.liveBroadcasts().transition("testing", broadcastId, "status").execute()
+                                }
+                                var waits = 0
+                                while (waits < 15 && rtmpCamera.isStreaming && currentBroadcastId == broadcastId) {
+                                    waits++
+                                    Thread.sleep(2000)
+                                    addQuota(1)
+                                    val st = youtube.liveBroadcasts().list("status").setId(broadcastId).execute()
+                                        .items?.firstOrNull()?.status?.lifeCycleStatus
+                                    if (st == "testing") {
+                                        addQuota(50)
+                                        youtube.liveBroadcasts().transition("live", broadcastId, "status").execute()
+                                        break
+                                    }
+                                    if (st == "live" || st == "complete") break
+                                }
+                            } catch (e2: Exception) {
+                                e2.printStackTrace()
+                            }
                         }
                     }
                     return@Thread
