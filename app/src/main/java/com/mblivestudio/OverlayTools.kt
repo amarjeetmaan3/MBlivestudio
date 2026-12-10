@@ -32,6 +32,8 @@ internal fun MainActivity.makeDraggableAndScalable(view: View) {
     var localDX = 0f; var localDY = 0f
     view.setOnTouchListener { v, event ->
         if (currentMode != "DRAG") return@setOnTouchListener false
+        // When enabled, let WebView receive taps, scrolling, links and form input instead of dragging the overlay.
+        if (v is WebView && getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE).getBoolean("web_overlay_control", false)) return@setOnTouchListener false
         scaleGestureDetector.onTouchEvent(event)
         if (!scaleGestureDetector.isInProgress) {
             when (event.actionMasked) {
