@@ -975,6 +975,18 @@
                         android:track="@drawable/switch_track" />
 
                     <Switch
+                        android:id="@+id/switchWebOverlayControl"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:checked="false"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="Web Overlay Page Control"
+                        android:textColor="@color/studio_text_primary"
+                        android:textSize="13sp"
+                        android:thumb="@drawable/switch_thumb"
+                        android:track="@drawable/switch_track" />
+
+                    <Switch
                         android:id="@+id/switchStreamHud"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
