@@ -115,6 +115,8 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
     internal var pendingTitle: String = ""
     internal var pendingDesc: String = ""
+    internal var pendingTags: List<String> = emptyList()
+    internal var pendingCategoryId: String = "17"
     internal var pendingPrivacy: String = "unlisted"
     internal var pendingScheduleTimeMs: Long = 0L
     internal var pendingThumbnailUri: android.net.Uri? = null

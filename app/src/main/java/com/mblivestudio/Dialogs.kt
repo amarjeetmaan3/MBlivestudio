@@ -53,6 +53,85 @@ internal fun MainActivity.showGoLiveDialog() {
         setSelection(currentBitIndex)
     }
 
+
+    // YouTube metadata: tags and category for newly created broadcasts only.
+    val detailsPrefs = getSharedPreferences("MBLiveStreamDetails", Context.MODE_PRIVATE)
+    val tags = mutableListOf<String>().apply {
+        addAll(detailsPrefs.getString("tags", "").orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() })
+    }
+    val tagInput = createStudioEditText("Add a tag...")
+    val tagChips = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(4), 0, dp(4))
+    }
+    fun renderTagChips() {
+        tagChips.removeAllViews()
+        tags.forEachIndexed { index, tag ->
+            val chip = TextView(activity).apply {
+                text = "$tag  ×"
+                textSize = 12f
+                typeface = studioBodyFont()
+                setTextColor(Color.parseColor("#F8FAFC"))
+                setBackgroundResource(R.drawable.bg_channel_row)
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    tags.removeAt(index)
+                    renderTagChips()
+                }
+            }
+            tagChips.addView(chip)
+        }
+    }
+    renderTagChips()
+    val tagEntryRow = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    tagInput.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        marginEnd = dp(8)
+    }
+    val btnAddTag = createStudioButton("ADD", StudioBtnStyle.SECONDARY_GLASS).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+    tagEntryRow.addView(tagInput)
+    tagEntryRow.addView(btnAddTag)
+    btnAddTag.setOnClickListener {
+        val value = tagInput.text.toString().trim().trim(',')
+        if (value.isNotEmpty()) {
+            value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { candidate ->
+                if (tags.none { it.equals(candidate, ignoreCase = true) } && tags.size < 500) tags.add(candidate)
+            }
+            tagInput.setText("")
+            renderTagChips()
+        }
+    }
+    val rememberTags = Switch(activity).apply {
+        text = if (detailsPrefs.getBoolean("rememberTags", true)) "Yes" else "No"
+        isChecked = detailsPrefs.getBoolean("rememberTags", true)
+        setOnCheckedChangeListener { _, checked -> text = if (checked) "Yes" else "No" }
+    }
+
+    val categoryNames = arrayOf(
+        "Film & Animation", "Autos & Vehicles", "Music", "Pets & Animals", "Sports",
+        "Travel & Events", "Gaming", "People & Blogs", "Comedy", "Entertainment",
+        "News & Politics", "Howto & Style", "Education", "Science & Technology",
+        "Nonprofits & Activism"
+    )
+    val categoryIds = arrayOf("1", "2", "10", "15", "17", "19", "20", "22", "23", "24", "25", "26", "27", "28", "29")
+    val savedCategoryId = detailsPrefs.getString("categoryId", "17") ?: "17"
+    val categorySpinner = createStudioSpinner(categoryNames).apply {
+        setSelection(categoryIds.indexOf(savedCategoryId).let { if (it < 0) categoryIds.indexOf("17") else it })
+    }
+    val rememberCategory = Switch(activity).apply {
+        text = if (detailsPrefs.getBoolean("rememberCategory", true)) "Yes" else "No"
+        isChecked = detailsPrefs.getBoolean("rememberCategory", true)
+        setOnCheckedChangeListener { _, checked -> text = if (checked) "Yes" else "No" }
+    }
+
     val btnTime = createStudioButton("Schedule Broadcast (Optional)", StudioBtnStyle.SECONDARY_GLASS)
 
     val thumbPreview = ImageView(activity).apply {
@@ -88,12 +167,18 @@ internal fun MainActivity.showGoLiveDialog() {
             chosenExisting = null
             btnExisting.text = "Use Existing YouTube Live"
             etTitle.isEnabled = true; etDesc.isEnabled = true; spinner.isEnabled = true
+            tagInput.isEnabled = true; btnAddTag.isEnabled = true; categorySpinner.isEnabled = true
+            rememberTags.isEnabled = true; rememberCategory.isEnabled = true
+            for (i in 0 until tagChips.childCount) tagChips.getChildAt(i).isEnabled = true
             btnTime.isEnabled = true; btnThumbnail.isEnabled = true
         } else {
             showExistingBroadcastPicker { b ->
                 chosenExisting = b
                 btnExisting.text = "Using: ${b.snippet?.title ?: "live"}  (tap to clear)"
                 etTitle.isEnabled = false; etDesc.isEnabled = false; spinner.isEnabled = false
+                tagInput.isEnabled = false; btnAddTag.isEnabled = false; categorySpinner.isEnabled = false
+                rememberTags.isEnabled = false; rememberCategory.isEnabled = false
+                for (i in 0 until tagChips.childCount) tagChips.getChildAt(i).isEnabled = false
                 btnTime.isEnabled = false; btnThumbnail.isEnabled = false
             }
         }
@@ -117,6 +202,16 @@ internal fun MainActivity.showGoLiveDialog() {
         etDesc,
         createStudioFieldLabel("Privacy"),
         spinner,
+        createStudioSectionHeader("YouTube Details"),
+        createStudioFieldLabel("Tags (tap a tag to remove)"),
+        tagEntryRow,
+        tagChips,
+        createStudioFieldLabel("Remember Tags for Next Time"),
+        rememberTags,
+        createStudioFieldLabel("Category"),
+        categorySpinner,
+        createStudioFieldLabel("Remember Category for Next Time"),
+        rememberCategory,
         createStudioSectionHeader("Stream Quality"),
         createStudioFieldLabel("Resolution"),
         resSpinner,
@@ -157,6 +252,14 @@ internal fun MainActivity.showGoLiveDialog() {
         pendingTitle = etTitle.text.toString()
         pendingDesc = etDesc.text.toString()
         pendingPrivacy = spinner.selectedItem.toString().lowercase()
+        pendingTags = tags.toList()
+        pendingCategoryId = categoryIds[categorySpinner.selectedItemPosition]
+        detailsPrefs.edit().apply {
+            putBoolean("rememberTags", rememberTags.isChecked)
+            if (rememberTags.isChecked) putString("tags", tags.joinToString(",")) else remove("tags")
+            putBoolean("rememberCategory", rememberCategory.isChecked)
+            if (rememberCategory.isChecked) putString("categoryId", pendingCategoryId) else remove("categoryId")
+        }.apply()
         val isPortrait = streamHeight > streamWidth
         if (resSpinner.selectedItemPosition == 0) {
             streamWidth = if (isPortrait) 720 else 1280

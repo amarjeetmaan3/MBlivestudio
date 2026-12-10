@@ -85,6 +85,19 @@ internal fun MainActivity.createYouTubeBroadcast() {
 
             val bId = broadcast.id
             val liveChatId = broadcast.snippet?.liveChatId ?: ""
+
+            // Apply video metadata after creating the broadcast. Preserve title and description.
+            addQuota(50)
+            val videoSnippet = VideoSnippet().apply {
+                title = finalTitle
+                description = finalDesc
+                categoryId = pendingCategoryId.ifBlank { "17" }
+                tags = pendingTags
+            }
+            youtube.videos().update("snippet", Video().apply {
+                id = bId
+                snippet = videoSnippet
+            }).execute()
             pendingThumbnailUri?.let { uri -> try { val stream = contentResolver.openInputStream(uri); if (stream != null) { youtube.thumbnails().set(bId, InputStreamContent("image/jpeg", stream)).execute() } } catch (e: Exception) { e.printStackTrace() } }
             runOnUiThread { btnGoLive.text = "3/3: KEY..." }
 
