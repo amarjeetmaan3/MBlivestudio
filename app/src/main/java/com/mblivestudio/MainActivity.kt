@@ -390,14 +390,20 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
         val settingsPrefs = getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
         switchStreamHud = findViewById(R.id.switchStreamHud)
+        val switchWebOverlayControl: Switch = findViewById(R.id.switchWebOverlayControl)
         switchHardwareOverlay = findViewById(R.id.switchHardwareOverlay)
         switchHardwareOverlayFlip = findViewById(R.id.switchHardwareOverlayFlip)
         switchStreamHud.isChecked = settingsPrefs.getBoolean("stream_hud", false)
+        switchWebOverlayControl.isChecked = settingsPrefs.getBoolean("web_overlay_control", false)
         switchHardwareOverlay.isChecked = settingsPrefs.getBoolean("hw_overlay", true)
         switchHardwareOverlayFlip.isChecked = settingsPrefs.getBoolean("hw_overlay_flip", false)
         switchStreamHud.setOnCheckedChangeListener { _, enabled ->
             settingsPrefs.edit().putBoolean("stream_hud", enabled).apply()
             if (enabled && rtmpCamera.isStreaming) StreamStats.start(this) else if (!enabled) StreamStats.stop()
+        }
+        switchWebOverlayControl.setOnCheckedChangeListener { _, enabled ->
+            settingsPrefs.edit().putBoolean("web_overlay_control", enabled).apply()
+            Toast.makeText(this, if (enabled) "Web Overlay page controls enabled. Turn off to move the overlay." else "Web Overlay page controls disabled.", Toast.LENGTH_SHORT).show()
         }
         switchHardwareOverlay.setOnCheckedChangeListener { _, enabled ->
             settingsPrefs.edit().putBoolean("hw_overlay", enabled).apply()
