@@ -157,8 +157,9 @@ internal fun MainActivity.getOrCreateAppStream(youtube: com.google.api.services.
         .items?.firstOrNull { it.snippet?.title == keyName }
     if (found != null) return found
     addQuota(100)
-    return youtube.liveStreams().insert("snippet,cdn", LiveStream().apply {
+    return youtube.liveStreams().insert("snippet,cdn,contentDetails", LiveStream().apply {
         snippet = LiveStreamSnippet().apply { title = keyName }
+        contentDetails = com.google.api.services.youtube.model.LiveStreamContentDetails().apply { isReusable = true }
         cdn = CdnSettings().apply { ingestionType = "rtmp"; resolution = "variable"; frameRate = "variable" }
     }).execute()
 }

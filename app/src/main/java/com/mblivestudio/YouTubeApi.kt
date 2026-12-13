@@ -77,6 +77,9 @@ internal fun MainActivity.createYouTubeBroadcast() {
             youtubeClient = youtube
             runOnUiThread { btnGoLive.text = "2/3: ROOM..." }
 
+            // key first: if this step fails, no half-made broadcast is left behind on YouTube
+            val stream2 = getOrCreateAppStream(youtube)
+
             val scheduleTime = if (pendingScheduleTimeMs > 0) DateTime(pendingScheduleTimeMs) else DateTime(System.currentTimeMillis())
             val broadcastSnippet = LiveBroadcastSnippet().apply { title = finalTitle; description = finalDesc; scheduledStartTime = scheduleTime }
             val broadcastStatus = LiveBroadcastStatus().apply { privacyStatus = privacyInput; selfDeclaredMadeForKids = false }
@@ -86,24 +89,17 @@ internal fun MainActivity.createYouTubeBroadcast() {
             val bId = broadcast.id
             val liveChatId = broadcast.snippet?.liveChatId ?: ""
 
-            // Apply video metadata after creating the broadcast. Preserve title and description.
-            addQuota(50)
-            val videoSnippet = VideoSnippet().apply {
-                title = finalTitle
-                description = finalDesc
-                categoryId = pendingCategoryId.ifBlank { "17" }
-                tags = pendingTags
-            }
-            youtube.videos().update("snippet", Video().apply {
-                id = bId
-                snippet = videoSnippet
-            }).execute()
             pendingThumbnailUri?.let { uri -> try { val stream = contentResolver.openInputStream(uri); if (stream != null) { youtube.thumbnails().set(bId, InputStreamContent("image/jpeg", stream)).execute() } } catch (e: Exception) { e.printStackTrace() } }
             runOnUiThread { btnGoLive.text = "3/3: KEY..." }
 
-            val stream2 = getOrCreateAppStream(youtube)
             youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = stream2.id }.execute()
             currentStreamId = stream2.id
+
+            // Tags + category: done last and never fatal. A brand-new video is sometimes not ready
+            // for videos.update yet (YouTube returns 500), so retry; if it still fails the live is
+            // created anyway and only the tags/category are skipped.
+            val metaOk = applyTagsAndCategory(youtube, bId, finalTitle, finalDesc)
+            if (!metaOk) runOnUiThread { Toast.makeText(activity, "Live created, but tags/category could not be saved (YouTube busy). Set them in Studio or try again.", Toast.LENGTH_LONG).show() }
 
             val ingestionUrl = stream2.cdn.ingestionInfo.ingestionAddress
             var resolvedIp: String? = null
@@ -173,7 +169,7 @@ internal fun MainActivity.ensureBroadcastGoesLive() {
                     val lifeCycleStatus = youtube.liveBroadcasts().list("status").setId(broadcastId).execute()
                         .items?.firstOrNull()?.status?.lifeCycleStatus
 
-                    if (lifeCycleStatus != "live" && lifeCycleStatus != "complete" && lifeCycleStatus != "completeStarting") {
+                    if (lifeCycleStatus != "live" && lifeCycleStatus != "liveStarting" && lifeCycleStatus != "complete" && lifeCycleStatus != "completeStarting") {
                         try {
                             addQuota(50)
                             youtube.liveBroadcasts().transition("live", broadcastId, "status").execute()
@@ -303,4 +299,36 @@ internal fun MainActivity.fetchYouTubeChannelProfile() {
     Toast.makeText(this, "Channel Linked: ${ch.name}", Toast.LENGTH_LONG).show()
     val logoUrl = ch.logoUrl ?: return
     loadCircularChannelPhoto(logoUrl, ivProfilePhoto)
+}
+
+/** Saves tags + category on the broadcast's video. Returns false (never throws) if YouTube keeps refusing. */
+internal fun MainActivity.applyTagsAndCategory(youtube: YouTube, videoId: String, title: String, desc: String): Boolean {
+    // YouTube allows ~500 characters of tags in total; tags with a space count 2 extra (quotes)
+    val cleanTags = ArrayList<String>(); var used = 0
+    for (t in pendingTags) {
+        val tag = t.replace("<", "").replace(">", "").trim()
+        if (tag.isEmpty()) continue
+        val cost = tag.length + (if (tag.contains(' ')) 2 else 0) + 1
+        if (used + cost > 480) break
+        cleanTags.add(tag); used += cost
+    }
+    for (attempt in 1..4) {
+        try {
+            addQuota(50)
+            youtube.videos().update("snippet", Video().apply {
+                id = videoId
+                snippet = VideoSnippet().apply {
+                    this.title = title
+                    description = desc
+                    categoryId = pendingCategoryId.ifBlank { "17" }
+                    tags = cleanTags
+                }
+            }).execute()
+            return true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            if (attempt < 4) try { Thread.sleep(2500L * attempt) } catch (ie: InterruptedException) { return false }
+        }
+    }
+    return false
 }
