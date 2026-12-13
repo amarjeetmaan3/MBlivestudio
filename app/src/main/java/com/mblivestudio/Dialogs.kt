@@ -744,7 +744,29 @@ internal fun MainActivity.showAddWebDialog() {
                         displayZoomControls = false
                     }
                     alpha = 0f
-                    webChromeClient = WebChromeClient()
+                    // वेब पेज के <input type=file> (जैसे SmartOverlay का अपलोड बटन) के लिए फ़ाइल चुनने की खिड़की
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowFileChooser(
+                            view: WebView?,
+                            filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>?,
+                            fileChooserParams: FileChooserParams?
+                        ): Boolean {
+                            webFileCallback?.onReceiveValue(null)
+                            webFileCallback = filePathCallback
+                            return try {
+                                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                    type = "*/*"
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                }
+                                startActivityForResult(Intent.createChooser(pick, "Select file"), WEB_FILE_REQUEST)
+                                true
+                            } catch (e: Exception) {
+                                webFileCallback = null
+                                filePathCallback?.onReceiveValue(null)
+                                false
+                            }
+                        }
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)

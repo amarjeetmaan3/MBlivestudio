@@ -91,6 +91,8 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
     internal val PICK_IMAGE_REQUEST = 101
     internal val PICK_THUMBNAIL_REQUEST = 103
+    internal val WEB_FILE_REQUEST = 104
+    internal var webFileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
 
 
     internal var retryCount = 0
@@ -726,6 +728,15 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WEB_FILE_REQUEST) {
+            // वेब पेज को जवाब देना ज़रूरी है (रद्द करने पर भी), वरना अगली बार फ़ाइल खिड़की नहीं खुलती
+            val cb = webFileCallback; webFileCallback = null
+            val result: Array<android.net.Uri>? = if (resultCode == Activity.RESULT_OK && data != null) {
+                android.webkit.WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else null
+            cb?.onReceiveValue(result)
+            return
+        }
         if (resultCode == Activity.RESULT_OK && data != null) {
             when (requestCode) {
                 PICK_IMAGE_REQUEST -> {
