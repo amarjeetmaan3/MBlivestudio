@@ -158,6 +158,8 @@ internal fun MainActivity.showGoLiveDialog() {
 
     val btnThumbnail = createStudioButton("Choose Custom Thumbnail", StudioBtnStyle.SECONDARY_GLASS)
     val btnConfirmLive = createStudioButton("CREATE STREAM", StudioBtnStyle.PRIMARY_CRIMSON)
+    val btnCleanKeys = createStudioButton("Clean Old Stream Keys", StudioBtnStyle.SECONDARY_GLASS)
+    btnCleanKeys.setOnClickListener { showCleanOldKeysDialog() }
 
     // Use a live already created on YouTube (keeps its title, tags, thumbnail, description as set there)
     var chosenExisting: LiveBroadcast? = null
@@ -223,6 +225,7 @@ internal fun MainActivity.showGoLiveDialog() {
         btnTime,
         thumbWrapper,
         btnThumbnail,
+        btnCleanKeys,
         btnConfirmLive
     )
 
