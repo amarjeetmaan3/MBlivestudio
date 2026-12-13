@@ -37,9 +37,11 @@ internal fun MainActivity.showCleanOldKeysDialog() {
                     .items.orEmpty().forEach { b -> b.contentDetails?.boundStreamId?.let { inUse.add(it) } }
             }
 
+            // the one shared key = the first one with that name (same one the app picks); extra copies are cleaned too
+            val keepId = all.firstOrNull { it.snippet?.title == KEEP_KEY_NAME }?.id
             val old = all.filter { s ->
                 val t = s.snippet?.title ?: ""
-                t.endsWith(" - Key") && t != KEEP_KEY_NAME &&
+                t.endsWith(" - Key") && s.id != keepId &&
                     s.status?.streamStatus != "active" && s.id !in inUse
             }
 

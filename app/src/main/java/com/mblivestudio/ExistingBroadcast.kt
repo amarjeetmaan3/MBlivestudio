@@ -152,9 +152,17 @@ internal fun MainActivity.useExistingYouTubeBroadcast(existing: LiveBroadcast) {
  */
 internal fun MainActivity.getOrCreateAppStream(youtube: com.google.api.services.youtube.YouTube): LiveStream {
     val keyName = "MB Live Studio - Key"
-    addQuota(1)
-    val found = youtube.liveStreams().list("snippet,cdn,status").setMine(true).setMaxResults(50L).execute()
-        .items?.firstOrNull { it.snippet?.title == keyName }
+    // look through ALL pages: with many keys the shared key may not be on the first 50
+    var page: String? = null
+    var pages = 0
+    var found: LiveStream? = null
+    do {
+        addQuota(1)
+        val resp = youtube.liveStreams().list("snippet,cdn,status").setMine(true).setMaxResults(50L).setPageToken(page).execute()
+        found = resp.items?.firstOrNull { it.snippet?.title == keyName }
+        page = resp.nextPageToken
+        pages++
+    } while (found == null && page != null && pages < 10)
     if (found != null) return found
     addQuota(100)
     return youtube.liveStreams().insert("snippet,cdn,contentDetails", LiveStream().apply {
