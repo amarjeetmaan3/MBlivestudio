@@ -143,7 +143,8 @@ internal fun MainActivity.createYouTubeBroadcast() {
                 btnGoLive.isEnabled = true
                 showStreamReadyDialog(finalTitle, shareLink, finalUrl, bId, liveChatId)
             }
-        } catch (e: Exception) { e.printStackTrace(); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; Toast.makeText(activity, "Error at step [$step]: ${e.message}", Toast.LENGTH_LONG).show() } }
+        } catch (e: Exception) { e.printStackTrace(); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; val why = (e as? GoogleJsonResponseException)?.details?.errors?.firstOrNull()?.let { "${it.reason} - ${it.message}" } ?: e.message
+                Toast.makeText(activity, "Error at step [$step]: $why", Toast.LENGTH_LONG).show() } }
     }.start()
 }
 
