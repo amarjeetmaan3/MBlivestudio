@@ -14,6 +14,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -60,8 +61,7 @@ internal fun MainActivity.showGoLiveDialog() {
         addAll(detailsPrefs.getString("tags", "").orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() })
     }
     val tagInput = createStudioEditText("Add a tag...")
-    val tagChips = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
+    val tagChips = FlowLayout(activity).apply {
         setPadding(0, dp(4), 0, dp(4))
     }
     fun renderTagChips() {
@@ -74,10 +74,10 @@ internal fun MainActivity.showGoLiveDialog() {
                 setTextColor(Color.parseColor("#F8FAFC"))
                 setBackgroundResource(R.drawable.bg_channel_row)
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(6) }
+                layoutParams = ViewGroup.MarginLayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = dp(6); bottomMargin = dp(6) }
                 setOnClickListener {
                     tags.removeAt(index)
                     renderTagChips()
@@ -102,7 +102,7 @@ internal fun MainActivity.showGoLiveDialog() {
     btnAddTag.setOnClickListener {
         val value = tagInput.text.toString().trim().trim(',')
         if (value.isNotEmpty()) {
-            value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { candidate ->
+            value.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { candidate ->
                 if (tags.none { it.equals(candidate, ignoreCase = true) } && tags.size < 500) tags.add(candidate)
             }
             tagInput.setText("")
