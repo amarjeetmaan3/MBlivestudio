@@ -72,19 +72,25 @@ internal fun MainActivity.createYouTubeBroadcast() {
     val privacyInput = pendingPrivacy
     Thread {
         addQuota(150)
+        var step = "login"
         try {
             val youtube = createYouTubeClient()
             youtubeClient = youtube
             runOnUiThread { btnGoLive.text = "2/3: ROOM..." }
 
             // key first: if this step fails, no half-made broadcast is left behind on YouTube
-            val stream2 = getOrCreateAppStream(youtube)
+            step = "stream key"
+            var stream2 = try { retry5xx { getOrCreateAppStream(youtube) } } catch (e: Exception) {
+                e.printStackTrace()
+                retry5xx { createSingleUseStream(youtube, finalTitle) }   // same as the old, working way
+            }
 
             val scheduleTime = if (pendingScheduleTimeMs > 0) DateTime(pendingScheduleTimeMs) else DateTime(System.currentTimeMillis())
             val broadcastSnippet = LiveBroadcastSnippet().apply { title = finalTitle; description = finalDesc; scheduledStartTime = scheduleTime }
             val broadcastStatus = LiveBroadcastStatus().apply { privacyStatus = privacyInput; selfDeclaredMadeForKids = false }
             val broadcastContentDetails = LiveBroadcastContentDetails().apply { enableAutoStart = true; latencyPreference = "ultraLow" }
-            val broadcast = youtube.liveBroadcasts().insert("snippet,status,contentDetails", LiveBroadcast().apply { snippet = broadcastSnippet; status = broadcastStatus; contentDetails = broadcastContentDetails }).execute()
+            step = "create live"
+            val broadcast = retry5xx { youtube.liveBroadcasts().insert("snippet,status,contentDetails", LiveBroadcast().apply { snippet = broadcastSnippet; status = broadcastStatus; contentDetails = broadcastContentDetails }).execute() }
 
             val bId = broadcast.id
             val liveChatId = broadcast.snippet?.liveChatId ?: ""
@@ -92,7 +98,20 @@ internal fun MainActivity.createYouTubeBroadcast() {
             pendingThumbnailUri?.let { uri -> try { val stream = contentResolver.openInputStream(uri); if (stream != null) { youtube.thumbnails().set(bId, InputStreamContent("image/jpeg", stream)).execute() } } catch (e: Exception) { e.printStackTrace() } }
             runOnUiThread { btnGoLive.text = "3/3: KEY..." }
 
-            youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = stream2.id }.execute()
+            step = "connect key"
+            try {
+                retry5xx { youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = stream2.id }.execute() }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                try {
+                    // the shared key refused: use a fresh key for this live (the old way)
+                    stream2 = retry5xx { createSingleUseStream(youtube, finalTitle) }
+                    retry5xx { youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = stream2.id }.execute() }
+                } catch (e2: Exception) {
+                    try { youtube.liveBroadcasts().delete(bId).execute() } catch (e3: Exception) {}   // do not leave a half-made live behind
+                    throw e2
+                }
+            }
             currentStreamId = stream2.id
 
             // Tags + category: done last and never fatal. A brand-new video is sometimes not ready
@@ -124,7 +143,7 @@ internal fun MainActivity.createYouTubeBroadcast() {
                 btnGoLive.isEnabled = true
                 showStreamReadyDialog(finalTitle, shareLink, finalUrl, bId, liveChatId)
             }
-        } catch (e: Exception) { e.printStackTrace(); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; Toast.makeText(activity, "Timeout/API Error: ${e.message}", Toast.LENGTH_LONG).show() } }
+        } catch (e: Exception) { e.printStackTrace(); runOnUiThread { btnGoLive.text = "GO LIVE"; btnGoLive.isEnabled = true; Toast.makeText(activity, "Error at step [$step]: ${e.message}", Toast.LENGTH_LONG).show() } }
     }.start()
 }
 
@@ -331,4 +350,16 @@ internal fun MainActivity.applyTagsAndCategory(youtube: YouTube, videoId: String
         }
     }
     return false
+}
+
+/** YouTube sometimes answers 500/503 for a moment; retry those (not 4xx) a few times. */
+internal fun <T> retry5xx(times: Int = 3, block: () -> T): T {
+    var attempt = 0
+    while (true) {
+        attempt++
+        try { return block() } catch (e: GoogleJsonResponseException) {
+            if (e.statusCode < 500 || attempt >= times) throw e
+            try { Thread.sleep(1500L * attempt) } catch (ie: InterruptedException) { throw e }
+        }
+    }
 }

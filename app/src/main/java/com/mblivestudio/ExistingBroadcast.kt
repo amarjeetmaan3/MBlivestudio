@@ -163,3 +163,12 @@ internal fun MainActivity.getOrCreateAppStream(youtube: com.google.api.services.
         cdn = CdnSettings().apply { ingestionType = "rtmp"; resolution = "variable"; frameRate = "variable" }
     }).execute()
 }
+
+/** Old behaviour: a fresh key just for one live. Used only as a fallback if the shared key fails. */
+internal fun MainActivity.createSingleUseStream(youtube: com.google.api.services.youtube.YouTube, title: String): LiveStream {
+    addQuota(50)
+    return youtube.liveStreams().insert("snippet,cdn", LiveStream().apply {
+        snippet = LiveStreamSnippet().apply { this.title = "$title - Key" }
+        cdn = CdnSettings().apply { ingestionType = "rtmp"; resolution = "variable"; frameRate = "variable" }
+    }).execute()
+}
