@@ -111,7 +111,10 @@ internal fun MainActivity.useExistingYouTubeBroadcast(existing: LiveBroadcast) {
 
             val liveStream = stream ?: run {
                 // live has no stream key yet: bind the app's one reusable key (title/tags/thumbnail untouched)
-                val created = getOrCreateAppStream(youtube)
+                val created = try { retry5xx { getOrCreateAppStream(youtube) } } catch (e: Exception) {
+                    e.printStackTrace()
+                    retry5xx { createSingleUseStream(youtube, title) }
+                }
                 addQuota(50)
                 youtube.liveBroadcasts().bind(bId, "id,contentDetails").apply { streamId = created.id }.execute()
                 created
@@ -158,12 +161,18 @@ internal fun MainActivity.getOrCreateAppStream(youtube: com.google.api.services.
     var found: LiveStream? = null
     do {
         addQuota(1)
-        val resp = youtube.liveStreams().list("snippet,cdn,status").setMine(true).setMaxResults(50L).setPageToken(page).execute()
+        val resp = youtube.liveStreams().list("snippet,status").setMine(true).setMaxResults(50L).setPageToken(page).execute()
         found = resp.items?.firstOrNull { it.snippet?.title == keyName }
         page = resp.nextPageToken
         pages++
     } while (found == null && page != null && pages < 10)
-    if (found != null) return found
+    if (found != null) {
+        // key details (address + name) for just this one key
+        addQuota(1)
+        val full = retry5xx { youtube.liveStreams().list("snippet,cdn,status").setId(found!!.id).execute().items?.firstOrNull() }
+        if (full?.cdn?.ingestionInfo != null) return full
+        throw IllegalStateException("shared stream key has no ingestion info")
+    }
     addQuota(100)
     return youtube.liveStreams().insert("snippet,cdn,contentDetails", LiveStream().apply {
         snippet = LiveStreamSnippet().apply { title = keyName }
